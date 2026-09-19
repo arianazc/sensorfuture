@@ -1,0 +1,2636 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SensorFuture 智感未來 — 用 AI 縮短傳感器校準週期</title>
+<meta name="description" content="SensorFuture 智感未來 — 香港工業 AI 公司。以歷史校準數據與 AI 預測校準參數，減少需要完整校準的傳感器數量、縮短量產前置時間，並建立可重用的傳感器數據平台。由壓力傳感器出發，延伸至六軸力覺與 Physical AI。">
+<meta name="theme-color" content="#0A0908">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SensorFuture 智感未來">
+<meta property="og:description" content="從校準數據到傳感器智能 —— 用 AI 減少完整校準工作量，縮短量產前置時間。">
+<meta property="og:locale" content="zh_HK">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230A0908'/><circle cx='16' cy='16' r='6' fill='%23E8B464'/><circle cx='16' cy='16' r='11' fill='none' stroke='%23E8B464' stroke-opacity='.4'/></svg>">
+
+<!-- ==========================================================================
+     STYLE — 設計系統
+     配色集中在 :root 變數。改這裡 = 換整套視覺。
+     ========================================================================== -->
+<style>
+:root{
+  /* —— 暖光敘事感配色 —— */
+  --bg:        #0A0908;   /* 近黑底 */
+  --ink:       #F2ECE2;   /* 骨白，正文 */
+  --gold:      #E8B464;   /* 暖金，主強調色 */
+  --ember:     #C4622D;   /* 深赭，次要強調 */
+  --ash:       #6B6560;   /* 灰燼，弱化文字 */
+  --dim:       #46403B;   /* 更弱的線與標記 */
+
+  --rule:      rgba(232,180,100,.18);
+  --rule-soft: rgba(242,236,226,.08);
+  --surface:   rgba(242,236,226,.028);
+
+  /* —— 字型：全系統字型，零遠端請求 —— */
+  --sans: -apple-system, "Segoe UI", system-ui,
+          "PingFang HK", "PingFang TC", "Microsoft JhengHei",
+          "Noto Sans CJK TC", "Noto Sans TC", "Heiti TC", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas",
+          "Roboto Mono", monospace;
+
+  /* —— 間距與尺度 —— */
+  --gut:  clamp(20px, 5vw, 64px);
+  --rail: 84px;
+
+  --t-display: clamp(2.6rem, 7.2vw, 6.4rem);
+  --t-h2:      clamp(1.9rem, 4.4vw, 3.5rem);
+  --t-lede:    clamp(1rem, 1.35vw, 1.2rem);
+  --t-body:    clamp(.95rem, 1.1vw, 1.02rem);
+  --t-label:   .688rem;
+
+  --ease: cubic-bezier(.22,.61,.36,1);
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+
+html{ scroll-behavior:smooth; }
+@media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } }
+
+/* —— 捲軸：靜止時近乎隱形，hover 才透出暖金 ——
+   透明邊框 + background-clip 讓它內縮成一條懸浮細條，3D 背景可以透出來。
+   注意：下面的 @supports 刻意排除 Chromium —— 一旦設了 scrollbar-color，
+   Chromium 就會忽略 ::-webkit-scrollbar，精修版反而失效。 */
+@supports not (scrollbar-color:auto){
+  html{ scrollbar-width:thin; scrollbar-color:rgba(232,180,100,.30) transparent; }
+}
+::-webkit-scrollbar{ width:12px; height:12px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-corner{ background:transparent; }
+::-webkit-scrollbar-thumb{
+  background-color:rgba(232,180,100,.24);   /* --gold 的低透明度版 */
+  border:3px solid transparent;             /* 內縮成 6px 寬的細條 */
+  background-clip:padding-box;
+  border-radius:99px;
+  transition:background-color .35s var(--ease);
+}
+::-webkit-scrollbar-thumb:hover{ background-color:rgba(232,180,100,.55); }
+::-webkit-scrollbar-thumb:active{ background-color:var(--gold); }
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:var(--t-body);
+  line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  /* 繁中斷行：不讓標點遺落行首 */
+  line-break:strict;
+  text-spacing-trim:trim-start;
+}
+
+/* —— 3D 舞台 —— */
+.canvas-host{ position:fixed; inset:0; z-index:0; }
+.canvas-host canvas{ display:block; width:100%; height:100%; }
+
+/* WebGL 不可用時的降級底色 */
+.no-webgl .canvas-host{
+  background:
+    radial-gradient(120% 80% at 50% 8%, rgba(232,180,100,.10), transparent 62%),
+    radial-gradient(90% 60% at 78% 92%, rgba(196,98,45,.08), transparent 60%),
+    var(--bg);
+}
+
+/* —— 版面 —— */
+.wrap{
+  position:relative; z-index:1;
+  /* width:100% 不可省：.chapter 是 flex 容器，.wrap 作為 flex item 會
+     被壓成內容寬度，於是 margin-inline:auto 把整欄置中而不是通欄排版。 */
+  width:100%;
+  max-width:1240px;
+  margin-inline:auto;
+  padding-inline:var(--gut);
+}
+
+.skip{
+  position:absolute; left:-9999px; top:0; z-index:99;
+  background:var(--gold); color:var(--bg);
+  padding:.7rem 1.1rem; font-weight:600; text-decoration:none;
+}
+.skip:focus{ left:var(--gut); top:var(--gut); }
+
+/* —— 頂部導覽 —— */
+.topbar{
+  position:fixed; inset:0 0 auto 0; z-index:30;
+  display:flex; align-items:center; justify-content:space-between;
+  gap:1rem;
+  padding:1.05rem var(--gut);
+  background:linear-gradient(to bottom, rgba(10,9,8,.86), rgba(10,9,8,0));
+  backdrop-filter:blur(2px);
+}
+/* 品牌字標：中英上下堆疊的 SVG，檔在根目錄 logo.svg。
+   字已轉成矢量路徑，不依賴任何字型 —— 換 logo 只要換那個檔。 */
+.brand{ display:flex; align-items:center; text-decoration:none; }
+.brand img{ display:block; height:27px; width:auto; }
+
+.topnav{ display:flex; align-items:center; gap:clamp(.9rem,1.8vw,1.9rem); }
+.topnav a{
+  color:var(--ash); text-decoration:none;
+  font-size:.74rem; letter-spacing:.16em; text-transform:uppercase;
+  font-family:var(--mono);
+  transition:color .3s var(--ease);
+  position:relative; padding-block:.35rem;
+}
+.topnav a::after{
+  content:""; position:absolute; left:0; right:100%; bottom:0;
+  height:1px; background:var(--gold);
+  transition:right .4s var(--ease);
+}
+.topnav a:hover, .topnav a[aria-current="true"]{ color:var(--ink); }
+.topnav a[aria-current="true"]::after, .topnav a:hover::after{ right:0; }
+
+/* 中文模式下改用中文無襯線字型，並收窄字距 —— .16em 是為英文大寫調的，
+   套在兩字中文上會散開。lang 由語言切換鈕自動翻，這裡不必手動同步。 */
+html:lang(zh) .topnav a{
+  font-family:var(--sans);
+  font-size:.78rem;
+  letter-spacing:.06em;
+}
+.langsw{
+  margin-left:clamp(.6rem,1.4vw,1.4rem);
+  padding:.34em .78em;
+  font:inherit; font-size:.68rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ash); background:none; cursor:pointer;
+  border:1px solid var(--rule-soft); border-radius:999px;
+  transition:color .5s var(--ease), border-color .5s var(--ease);
+}
+.langsw:hover{ color:var(--ink); border-color:var(--gold); }
+
+/* —— 章節側欄 —— */
+.rail{
+  position:fixed; left:calc(var(--gut) * .55); top:50%; z-index:25;
+  transform:translateY(-50%);
+  display:flex; flex-direction:column; gap:.15rem;
+  list-style:none; margin:0; padding:0;
+}
+.rail a{
+  display:flex; align-items:center; gap:.7rem;
+  color:var(--dim); text-decoration:none;
+  font-family:var(--mono); font-size:.66rem; letter-spacing:.1em;
+  padding-block:.42rem;
+  transition:color .35s var(--ease);
+}
+.rail i{
+  display:block; width:16px; height:1px; background:currentColor;
+  transition:width .45s var(--ease), background .35s var(--ease);
+}
+.rail a:hover{ color:var(--ash); }
+.rail a[aria-current="true"]{ color:var(--gold); }
+.rail a[aria-current="true"] i{ width:34px; }
+.rail .rail__label{
+  opacity:0; transform:translateX(-4px);
+  transition:opacity .35s var(--ease), transform .35s var(--ease);
+  white-space:nowrap;
+}
+.rail a:hover .rail__label, .rail a[aria-current="true"] .rail__label{
+  opacity:1; transform:none;
+}
+
+/* —— 章節區段 —— */
+main{ position:relative; z-index:1; }
+
+.chapter{
+  position:relative;
+  min-height:100svh;
+  display:flex; align-items:center;
+  padding-block:clamp(6rem,14vh,11rem);
+}
+
+/* 章節內容欄：桌機靠左或靠右，製造與 3D 的對話 */
+.chapter__inner{ width:100%; max-width:600px; }
+.chapter--right .chapter__inner{ margin-left:auto; }
+.chapter--wide .chapter__inner{ max-width:760px; }
+
+.eyebrow{
+  display:flex; align-items:baseline; gap:1rem;
+  margin:0 0 1.6rem;
+  font-family:var(--mono); font-size:var(--t-label);
+  letter-spacing:.3em; text-transform:uppercase; color:var(--gold);
+}
+.eyebrow .num{ color:var(--dim); letter-spacing:.16em; }
+.eyebrow::after{
+  content:""; flex:1; height:1px;
+  background:linear-gradient(to right, var(--rule), transparent);
+}
+
+.display{
+  font-size:var(--t-h2);
+  line-height:1.14;
+  letter-spacing:-.012em;
+  font-weight:600;
+  margin:0 0 1.4rem;
+  text-wrap:balance;
+}
+.lede{
+  font-size:var(--t-lede);
+  color:var(--ink);
+  opacity:.82;
+  margin:0 0 1.5rem;
+  max-width:46ch;
+  text-wrap:pretty;
+}
+.body{
+  color:var(--ash);
+  margin:0 0 2rem;
+  max-width:52ch;
+  text-wrap:pretty;
+}
+.body strong{ color:var(--ink); font-weight:500; }
+
+/* —— 規格表 —— */
+.specs{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(140px,1fr));
+  gap:1px;
+  background:var(--rule-soft);
+  border-block:1px solid var(--rule-soft);
+  margin:0 0 2.2rem;
+}
+.specs > div{
+  background:var(--bg);
+  padding:1rem 1.1rem 1.05rem;
+}
+.specs dt{
+  font-family:var(--mono); font-size:.62rem;
+  letter-spacing:.18em; text-transform:uppercase;
+  color:var(--ash); margin-bottom:.5rem;
+}
+.specs dd{
+  margin:0; font-family:var(--mono); font-size:.92rem;
+  color:var(--gold); letter-spacing:.01em;
+}
+.specs dd em{ color:var(--ash); font-style:normal; font-size:.78rem; }
+
+/* —— 技術圖卡 —— */
+.figure{
+  border:1px solid var(--rule-soft);
+  background:
+    linear-gradient(180deg, rgba(232,180,100,.035), transparent 55%),
+    var(--surface);
+  padding:1.4rem;
+  margin:0 0 2rem;
+}
+.figure svg{ display:block; width:100%; height:auto; overflow:visible; }
+.figure figcaption{
+  margin-top:1rem; padding-top:.85rem;
+  border-top:1px solid var(--rule-soft);
+  font-family:var(--mono); font-size:.66rem;
+  letter-spacing:.1em; color:var(--ash);
+}
+
+/* —— 能力卡 —— */
+.cards{
+  display:grid; gap:1px;
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+  background:var(--rule-soft);
+  border:1px solid var(--rule-soft);
+  margin:0 0 2rem;
+}
+.card{ background:var(--bg); padding:1.5rem 1.4rem; }
+.card h3{
+  margin:0 0 .55rem; font-size:.98rem; font-weight:600;
+  letter-spacing:.005em;
+}
+.card p{
+  margin:0; color:var(--ash); font-size:.86rem; line-height:1.7;
+}
+.card .idx{
+  display:block; font-family:var(--mono); font-size:.62rem;
+  letter-spacing:.2em; color:var(--gold); margin-bottom:.9rem;
+}
+
+/* —— 創辦人卡：姓名在上、職稱在下，底下用 dl 分組 ——
+   .chapter__inner 上限 600px，.cards 三張卡只排得出 2 列，第 4 格是空的；
+   空格子會把 .cards 用來畫分隔線的底色露成一大塊灰方塊，所以讓最後一張吃滿兩列。 */
+.founders .card:last-child{ grid-column:1 / -1; }
+.founders .card h3{
+  display:flex; flex-direction:column; gap:.25rem;
+  margin:0 0 1.2rem;
+}
+.card__name{ font-size:1.16rem; font-weight:600; letter-spacing:.01em; }
+.card__role{
+  font-family:var(--mono); font-size:.66rem; font-weight:400;
+  letter-spacing:.1em; color:var(--gold);
+}
+.cv{ display:grid; gap:1.2rem; margin:0; }
+.cv__grp{ min-width:0; }
+.cv dt{
+  font-family:var(--mono); font-size:.6rem; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--dim); margin-bottom:.5rem;
+}
+.cv dd{ margin:0; color:var(--ash); font-size:.86rem; line-height:1.75; }
+
+/* 產業經歷：公司名亮、職務弱 */
+.xp{ list-style:none; margin:0; padding:0; }
+.xp li{ margin-bottom:.85rem; }
+.xp li:last-child{ margin-bottom:0; }
+.xp b{ display:block; color:var(--ink); font-weight:600; font-size:.86rem; }
+.xp span{ color:var(--ash); font-size:.84rem; line-height:1.7; }
+
+/* —— HERO —— */
+.hero{ min-height:100svh; align-items:center; }
+.hero .chapter__inner{ max-width:900px; }
+.hero__en{
+  font-family:var(--mono);
+  font-size:clamp(.72rem,1.5vw,.95rem);
+  letter-spacing:.52em; text-transform:uppercase;
+  color:var(--gold);
+  margin:0 0 1.8rem;
+}
+.hero__zh{
+  font-size:var(--t-display);
+  line-height:1.02; letter-spacing:.02em;
+  font-weight:700; margin:0 0 2rem;
+}
+.hero .lede{
+  font-size:clamp(1.02rem,1.6vw,1.35rem);
+  max-width:34ch; opacity:.9;
+}
+.hero__meta{
+  display:flex; flex-wrap:wrap; gap:.9rem 1.6rem;
+  margin-top:3rem; padding-top:1.4rem;
+  border-top:1px solid var(--rule-soft);
+  font-family:var(--mono); font-size:.66rem;
+  letter-spacing:.2em; text-transform:uppercase; color:var(--ash);
+}
+.scrollcue{
+  display:inline-flex; align-items:center; gap:.7rem;
+  margin-top:1.6rem; color:var(--gold); text-decoration:none;
+  font-family:var(--mono); font-size:.66rem; letter-spacing:.28em;
+}
+.scrollcue i{
+  display:block; width:1px; height:38px; background:var(--gold);
+  transform-origin:top; animation:cue 2.6s var(--ease) infinite;
+}
+@keyframes cue{
+  0%{ transform:scaleY(0); opacity:0; }
+  40%{ transform:scaleY(1); opacity:1; }
+  100%{ transform:scaleY(1); opacity:0; }
+}
+@media (prefers-reduced-motion:reduce){
+  .scrollcue i{ animation:none; transform:scaleY(1); opacity:.5; }
+}
+
+/* —— 服務清單 —— */
+.tags{
+  display:flex; flex-wrap:wrap; gap:.5rem;
+  list-style:none; margin:0 0 2rem; padding:0;
+}
+.tags li{
+  font-family:var(--mono); font-size:.68rem; letter-spacing:.08em;
+  color:var(--ink);
+  padding:.42rem .8rem;
+  border:1px solid var(--rule-soft);
+  background:var(--surface);
+}
+
+/* —— 聯絡 —— */
+.contact{ min-height:100svh; align-items:center; }
+.contact__grid{
+  display:grid; gap:1px;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  background:var(--rule-soft); border:1px solid var(--rule-soft);
+  margin:2.4rem 0 0;
+}
+.contact__cell{ background:var(--bg); padding:1.6rem 1.5rem; }
+.contact__cell dt{
+  font-family:var(--mono); font-size:.62rem; letter-spacing:.2em;
+  text-transform:uppercase; color:var(--ash); margin-bottom:.8rem;
+}
+.contact__cell dd{ margin:0; }
+.contact__cell a{
+  color:var(--ink); text-decoration:none;
+  border-bottom:1px solid var(--rule); padding-bottom:.15rem;
+  transition:color .3s var(--ease), border-color .3s var(--ease);
+}
+.contact__cell a:hover{ color:var(--gold); border-color:var(--gold); }
+.todo{
+  font-family:var(--mono); font-size:.66rem; color:var(--ember);
+  letter-spacing:.08em;
+}
+
+/* —— footer —— */
+.foot{
+  position:relative; z-index:1;
+  padding:clamp(4rem,10vh,7rem) 0 3rem;
+  border-top:1px solid var(--rule-soft);
+}
+.manifesto{
+  font-size:clamp(1.35rem,3.2vw,2.3rem);
+  line-height:1.32; font-weight:600; letter-spacing:-.01em;
+  margin:0 0 2.5rem; max-width:24ch;
+  text-wrap:balance;
+}
+.manifesto em{ color:var(--gold); font-style:normal; }
+.foot__row{
+  display:flex; flex-wrap:wrap; gap:1rem 2rem;
+  justify-content:space-between; align-items:baseline;
+  padding-top:1.6rem; border-top:1px solid var(--rule-soft);
+  font-family:var(--mono); font-size:.66rem;
+  letter-spacing:.14em; color:var(--ash); text-transform:uppercase;
+}
+
+/* —— 逐字浮現 —— */
+.token{ display:inline-block; white-space:pre; }
+.wrap-line{ display:inline-block; }
+
+@media (prefers-reduced-motion:no-preference){
+  html.js [data-reveal]{
+    opacity:0; transform:translateY(16px);
+    transition:opacity .95s var(--ease), transform .95s var(--ease);
+  }
+  html.js [data-reveal].is-in{ opacity:1; transform:none; }
+  html.js .token{
+    opacity:0; transform:translateY(.42em);
+    transition:opacity .8s var(--ease), transform .8s var(--ease);
+  }
+  html.js [data-reveal].is-in .token{ opacity:1; transform:none; }
+}
+
+/* —— 自訂游標（僅精細指標） —— */
+.cursor{
+  position:fixed; top:0; left:0; z-index:60;
+  width:26px; height:26px; margin:-13px 0 0 -13px;
+  border:1px solid var(--gold); border-radius:50%;
+  pointer-events:none; opacity:0;
+  transition:opacity .3s var(--ease), width .3s var(--ease),
+             height .3s var(--ease), margin .3s var(--ease);
+  mix-blend-mode:difference;
+}
+.cursor::after{
+  content:""; position:absolute; inset:50% auto auto 50%;
+  width:3px; height:3px; margin:-1.5px 0 0 -1.5px;
+  background:var(--gold); border-radius:50%;
+}
+@media (pointer:fine){
+  /* 游標要等第一次 pointermove 才出現，否則會在畫面中央憑空冒出來 */
+  html.js.cursor-on .cursor{ opacity:1; }
+  html.js.cursor-grow .cursor{
+    width:52px; height:52px; margin:-26px 0 0 -26px;
+  }
+}
+
+/* —— 響應式 —— */
+@media (max-width:1080px){
+  :root{ --rail:0px; }
+  .rail{ display:none; }
+}
+@media (max-width:900px){
+  .topnav{ display:none; }
+  .chapter__inner, .chapter--wide .chapter__inner{ max-width:none; }
+  .chapter--right .chapter__inner{ margin-left:0; }
+  .chapter{ align-items:flex-end; padding-block:clamp(5rem,16vh,9rem) clamp(4rem,10vh,7rem); }
+  .foot__row{ flex-direction:column; gap:.7rem; }
+}
+@media (max-width:640px){
+  :root{ --t-display:clamp(2.4rem,12vw,3.4rem); }
+  .brand img{ height:23px; }
+  .hero__meta{ gap:.6rem 1.1rem; }
+}
+
+/* —— 可及性 —— */
+:focus-visible{
+  outline:2px solid var(--gold);
+  outline-offset:3px;
+  border-radius:2px;
+}
+@media (prefers-contrast:more){
+  .lede, .body, .card p, .cv dd, .xp span{ opacity:1; color:var(--ink); }
+}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">跳至主要內容</a>
+
+<div class="canvas-host"><canvas id="stage" aria-hidden="true"></canvas></div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+
+<!-- ============================ 頂部導覽 ============================ -->
+<header class="topbar">
+  <a class="brand" href="#hero"><img src="logo.svg" alt="SensorFuture 智感未來"></a>
+  <nav class="topnav" aria-label="主要導覽" data-en-aria="Main navigation">
+    <a href="#problem"  data-en="Problem">問題</a>
+    <a href="#workflow" data-en="Workflow">流程</a>
+    <a href="#solution" data-en="Solution">方案</a>
+    <a href="#product"  data-en="Product">產品</a>
+    <a href="#impact"   data-en="Impact">效益</a>
+    <a href="#enable"   data-en="Business">商業</a>
+    <a href="#contact"  data-en="About Us">關於我們</a>
+  </nav>
+  <button class="langsw" id="langsw" type="button" aria-label="切換語言 / Switch language">EN</button>
+</header>
+
+<!-- ============================ 章節側欄 ============================ -->
+<nav class="rail" aria-label="章節導覽" data-en-aria="Chapter navigation">
+  <ol style="list-style:none;margin:0;padding:0">
+    <li><a href="#hero"><i></i><span class="rail__label" data-en="Prologue">序 · Prologue</span></a></li>
+    <li><a href="#problem"><i></i><span class="rail__label" data-en="01 · Problem">01 · 問題</span></a></li>
+    <li><a href="#workflow"><i></i><span class="rail__label" data-en="02 · Workflow">02 · 流程</span></a></li>
+    <li><a href="#solution"><i></i><span class="rail__label" data-en="03 · Solution">03 · 方案</span></a></li>
+    <li><a href="#product"><i></i><span class="rail__label" data-en="04 · Product">04 · 產品</span></a></li>
+    <li><a href="#impact"><i></i><span class="rail__label" data-en="05 · Impact">05 · 效益</span></a></li>
+    <li><a href="#enable"><i></i><span class="rail__label" data-en="Business">商業 · Business</span></a></li>
+    <li><a href="#contact"><i></i><span class="rail__label" data-en="About Us">關於我們 · About Us</span></a></li>
+  </ol>
+</nav>
+
+<main id="main">
+
+  <!-- ---------------------------------------------------------------
+       序 · HERO
+       --------------------------------------------------------------- -->
+  <section class="chapter hero" id="hero" data-chapter="0">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="hero__en" data-reveal>SensorFuture · Hong Kong</p>
+        <h1 class="hero__zh" data-reveal data-en="SensorFuture">智感未來</h1>
+        <p class="lede" data-reveal data-en="From calibration data to sensor intelligence — we use AI to cut the number of sensors that need full calibration.">把校準數據變成傳感器智能 —— 用 AI 減少需要完整校準的傳感器數量。</p>
+        <div class="hero__meta" data-reveal>
+          <span data-en="AI Calibration">AI 校準引擎</span>
+          <span data-en="Sensor Data Platform">傳感器數據平台</span>
+          <span>Physical AI</span>
+        </div>
+        <a class="scrollcue" href="#problem" data-reveal><i></i> Scroll</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       01 · 問題 — 校準是量產瓶頸
+       --------------------------------------------------------------- -->
+  <section class="chapter" id="problem" data-chapter="1">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">01</span> <span data-en="Problem · Calibration Bottleneck">Problem · 校準瓶頸</span></p>
+        <h2 class="display" data-reveal data-en="Calibration moves slower than manufacturing">校準，比製造更慢</h2>
+        <p class="lede" data-reveal data-en="Manufacturing can be fast. Calibration still dominates lead time and equipment occupancy.">製造可以很快；校準卻往往主導了整批傳感器的前置時間與設備佔用。</p>
+        <p class="body" data-reveal data-en="The gap is not a lack of automation — it is that the automated program still performs a large amount of physical sampling, and every batch repeats it. <strong>The machine stays occupied, and the trays queue up.</strong>">產線並不缺自動化 —— 缺的是讓程式少做一點物理取樣。校準機必須逐一掃過大量溫度與壓力組合，每一批都重來一次。<strong>機器被佔住，整盤傳感器就得排隊。</strong></p>
+
+        <figure class="figure" data-reveal>
+          <!-- 前置時間組成圖 -->
+          <svg viewBox="0 0 420 168" role="img" aria-label="前置時間組成圖：生產僅佔 1–2 天，其餘幾乎都是校準與排隊，累計可達數週">
+            <defs>
+              <linearGradient id="gCal" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#E8B464" stop-opacity=".85"/>
+                <stop offset="1" stop-color="#C4622D" stop-opacity=".35"/>
+              </linearGradient>
+            </defs>
+
+            <text x="56" y="30" font-family="ui-monospace,monospace" font-size="9" fill="#6B6560" letter-spacing="2">LEAD TIME</text>
+
+            <!-- 堆疊長條：生產 vs 校準 -->
+            <rect x="56" y="42" width="46" height="30" fill="#F2ECE2" fill-opacity=".14" stroke="#F2ECE2" stroke-opacity=".32"/>
+            <rect x="102" y="42" width="274" height="30" fill="url(#gCal)" stroke="#E8B464" stroke-opacity=".45"/>
+            <text x="79" y="61" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#F2ECE2" fill-opacity=".85">生產</text>
+            <text x="239" y="61" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#0A0908" letter-spacing="1">校準 + 排隊</text>
+
+            <!-- 瓶頸起點 -->
+            <line x1="102" y1="72" x2="102" y2="98" stroke="#C4622D" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="102" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#C4622D">瓶頸起點</text>
+
+            <text x="79" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#6B6560">1–2 天</text>
+
+            <!-- 時間軸 -->
+            <line x1="56" y1="148" x2="376" y2="148" stroke="#46403B"/>
+            <g stroke="#46403B">
+              <line x1="56" y1="143" x2="56" y2="153"/>
+              <line x1="102" y1="143" x2="102" y2="153"/>
+              <line x1="376" y1="143" x2="376" y2="153"/>
+            </g>
+            <text x="56" y="166" font-family="ui-monospace,monospace" font-size="8" fill="#46403B">0</text>
+            <text x="376" y="166" text-anchor="end" font-family="ui-monospace,monospace" font-size="8" fill="#46403B">數週</text>
+          </svg>
+          <figcaption data-en="Figure 01 — Lead-time composition: production is a short slice; calibration and queueing dominate the rest.">圖 01 — 前置時間組成：生產只佔一小段，其餘幾乎都是校準與排隊。</figcaption>
+        </figure>
+
+        <dl class="specs" data-reveal>
+          <div><dt data-en="Batch production">單批生產時間</dt><dd>1–2 <em data-en="days">天</em></dd></div>
+          <div><dt data-en="Full calibration">完整校準週期</dt><dd>~6 <em data-en="hours">小時</em></dd></div>
+          <div><dt data-en="Temperature step">校準溫度間隔</dt><dd>~5 <em>°C</em></dd></div>
+          <div><dt data-en="Across trays">跨盤累計</dt><dd data-en="Weeks">數週</dd></div>
+        </dl>
+
+        <ul class="tags" data-reveal>
+          <li data-en="High machine occupancy">設備佔用高</li><li data-en="High energy cost">能耗成本高</li><li data-en="Historical data underused">歷史數據未被利用</li><li data-en="Validation pending">待產線驗證</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       02 · 現行流程
+       --------------------------------------------------------------- -->
+  <section class="chapter chapter--right" id="workflow" data-chapter="2">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">02</span> <span data-en="Workflow · Today's Cycle">Workflow · 現行流程</span></p>
+        <h2 class="display" data-reveal data-en="Every batch repeats a full calibration cycle">每一批，都重跑一次完整校準</h2>
+        <p class="lede" data-reveal data-en="The issue is not a lack of automation — it is that the automated program still performs a large amount of physical sampling.">問題不在缺乏自動化，而在自動化程式仍執行大量物理取樣。</p>
+        <p class="body" data-reveal data-en="Five steps, and the third is the expensive one. The calibration machine must physically test many temperature × pressure combinations before any batch can move forward.">五個步驟裡，第三步最貴。校準機必須實測大量「溫度 × 壓力」組合，每一批才能往下走。</p>
+
+        <figure class="figure" data-reveal>
+          <!-- 五步流程鏈 -->
+          <svg viewBox="0 0 420 200" role="img" aria-label="現行五步流程圖：生產、裝盤、完整校準、曲線擬合、QA 判定；完整校準為產能瓶頸">
+            <line x1="50" y1="64" x2="370" y2="64" stroke="#6B6560" stroke-opacity=".35"/>
+
+            <g font-family="ui-monospace,monospace" font-size="11" text-anchor="middle">
+              <circle cx="50"  cy="64" r="14" fill="#0A0908" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="50"  y="68" fill="#F2ECE2" fill-opacity=".8">1</text>
+              <circle cx="130" cy="64" r="14" fill="#0A0908" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="130" y="68" fill="#F2ECE2" fill-opacity=".8">2</text>
+              <circle cx="210" cy="64" r="19" fill="#E8B464" fill-opacity=".16" stroke="#E8B464" stroke-width="1.6"/>
+              <text x="210" y="69" fill="#E8B464" font-size="12">3</text>
+              <circle cx="290" cy="64" r="14" fill="#0A0908" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="290" y="68" fill="#F2ECE2" fill-opacity=".8">4</text>
+              <circle cx="370" cy="64" r="14" fill="#0A0908" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="370" y="68" fill="#F2ECE2" fill-opacity=".8">5</text>
+            </g>
+
+            <!-- 步驟名稱 -->
+            <g font-family="ui-monospace,monospace" font-size="9" text-anchor="middle" fill="#F2ECE2" fill-opacity=".8">
+              <text x="50"  y="100">生產</text>
+              <text x="130" y="100">裝盤</text>
+              <text x="290" y="100">曲線擬合</text>
+              <text x="370" y="100">QA 判定</text>
+            </g>
+            <text x="210" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#E8B464">完整校準</text>
+
+            <!-- 補充說明 -->
+            <g font-family="ui-monospace,monospace" font-size="8" text-anchor="middle" fill="#6B6560">
+              <text x="50"  y="118">批次產出</text>
+              <text x="130" y="118">50–100 顆</text>
+              <text x="290" y="118">產生參數</text>
+              <text x="370" y="118">獨立允收</text>
+            </g>
+            <text x="210" y="118" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8" fill="#C4622D">掃描溫度 × 壓力</text>
+
+            <!-- 瓶頸標記 -->
+            <line x1="210" y1="84" x2="210" y2="146" stroke="#C4622D" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="210" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#C4622D">瓶頸：必須先測完，批次才能往下走</text>
+
+            <line x1="30" y1="176" x2="390" y2="176" stroke="#46403B"/>
+            <text x="30" y="192" font-family="ui-monospace,monospace" font-size="8" fill="#46403B" letter-spacing="1">自動化程式仍執行大量物理取樣</text>
+          </svg>
+          <figcaption data-en="Figure 02 — Five steps per batch; step 3 is where throughput is lost.">圖 02 — 五步流程：第三步是產能流失的地方。</figcaption>
+        </figure>
+
+        <dl class="specs" data-reveal>
+          <div><dt data-en="Tray size">每盤數量</dt><dd>50–100 <em data-en="sensors">顆</em></dd></div>
+          <div><dt data-en="Sweep">掃描條件</dt><dd data-en="Temperature × pressure">溫度 × 壓力</dd></div>
+          <div><dt data-en="Fitting">曲線擬合</dt><dd data-en="Calibration parameters">產生校準參數</dd></div>
+          <div><dt data-en="Acceptance">允收判定</dt><dd data-en="Independent checks">獨立檢查</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       03 · 方案 — AI 校準與 QA 把關
+       --------------------------------------------------------------- -->
+  <section class="chapter" id="solution" data-chapter="3">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">03</span> <span data-en="Solution · AI Calibration">Solution · 方案</span></p>
+        <h2 class="display" data-reveal data-en="Let AI take the easy cases; keep QA as the safety gate">讓 AI 處理簡單的，讓 QA 守住底線</h2>
+        <p class="lede" data-reveal data-en="The goal is not to replace quality control — it is to reduce how many sensors require the full calibration cycle.">目標不是取代品管，而是減少必須走完整校準的傳感器數量。</p>
+        <p class="body" data-reveal data-en="Using historical calibration data plus a representative fully calibrated sample from the new batch, the model predicts calibration parameters for the remaining sensors — then <strong>the factory's existing acceptance logic</strong> decides what ships and what falls back.">以歷史校準數據，加上新批次中具代表性的完整校準樣本，模型預測其餘傳感器的校準參數；再由<strong>工廠既有的允收邏輯</strong>決定放行或回流。</p>
+
+        <figure class="figure" data-reveal>
+          <!-- AI 校準分流圖 -->
+          <svg viewBox="0 0 420 190" role="img" aria-label="AI 校準分流圖：歷史校準數據與新批次樣本輸入模型並輸出校準參數；免完整校準的傳感器仍須通過工廠既有允收檢查，未通過則回退完整校準">
+            <g stroke="#E8B464" stroke-opacity=".28" fill="none">
+              <path d="M92 96 H140"/><path d="M228 96 H276"/>
+              <path d="M184 74 V52 H140"/><path d="M184 118 V140 H276"/>
+            </g>
+            <g stroke="#6B6560" stroke-opacity=".4" fill="none" stroke-dasharray="3 3">
+              <path d="M184 52 V40 H300 V76"/>
+            </g>
+
+            <!-- 節點 -->
+            <g font-family="ui-monospace,monospace" font-size="10">
+              <rect x="16" y="76" width="76" height="40" fill="none" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="54" y="93" fill="#F2ECE2" fill-opacity=".8" text-anchor="middle">參考數據</text>
+              <text x="54" y="105" fill="#F2ECE2" fill-opacity=".5" text-anchor="middle" font-size="8">歷史 + 樣本</text>
+
+              <circle cx="184" cy="96" r="30" fill="#E8B464" fill-opacity=".10" stroke="#E8B464" stroke-opacity=".6"/>
+              <text x="184" y="93" fill="#E8B464" text-anchor="middle" font-size="9">校準模型</text>
+              <text x="184" y="105" fill="#E8B464" text-anchor="middle" font-size="8" fill-opacity=".7">+ 信心分數</text>
+
+              <rect x="140" y="24" width="86" height="30" fill="none" stroke="#6B6560" stroke-opacity=".7"/>
+              <text x="183" y="43" fill="#6B6560" text-anchor="middle" font-size="9">歷史校準數據</text>
+
+              <rect x="276" y="76" width="72" height="40" fill="#E8B464" fill-opacity=".08" stroke="#E8B464" stroke-opacity=".55"/>
+              <text x="312" y="93" fill="#E8B464" text-anchor="middle" font-size="9">免完整校準</text>
+              <text x="312" y="105" fill="#E8B464" text-anchor="middle" font-size="8" fill-opacity=".7">直接放行</text>
+
+              <rect x="276" y="124" width="72" height="34" fill="none" stroke="#C4622D" stroke-opacity=".8"/>
+              <text x="312" y="145" fill="#C4622D" text-anchor="middle" font-size="9">未通過回退</text>
+            </g>
+
+            <!-- 註記 -->
+            <text x="392" y="182" font-family="ui-monospace,monospace" font-size="9" fill="#46403B" text-anchor="end" letter-spacing="1">既有 QA 判定，不取代品管</text>
+          </svg>
+          <figcaption data-en="Figure 03 — Route and fall back: the model replaces unnecessary calibration work, not the factory's final quality gate.">圖 03 — 分流與回退：模型取代的是多餘的校準工作，不是工廠最後的品管關卡。</figcaption>
+        </figure>
+
+        <dl class="specs" data-reveal>
+          <div><dt data-en="Input">輸入</dt><dd data-en="History + batch sample">歷史數據 + 批次樣本</dd></div>
+          <div><dt data-en="Output">輸出</dt><dd data-en="Parameters + confidence">參數 + 信心分數</dd></div>
+          <div><dt data-en="Pass">通過</dt><dd data-en="Skips full calibration">免完整校準</dd></div>
+          <div><dt data-en="Fail">未通過</dt><dd data-en="Falls back to full cycle">回退傳統完整校準</dd></div>
+        </dl>
+
+        <p class="body" data-reveal data-en="Our R&amp;D runs on two tracks. The primary track is AI calibration substitution — the one that carries the first commercial proof. The secondary, optional track optimises the traditional cycle itself.">研發分兩條線。主線是 AI 校準替代 —— 第一個商業驗證靠它。次線是選配，用來最佳化傳統校準流程本身。</p>
+
+        <ul class="tags" data-reveal>
+          <li data-en="AI substitution · primary">AI 校準替代 · 主線</li>
+          <li data-en="Cycle optimisation · optional">週期最佳化 · 次線</li>
+          <li data-en="Adaptive sampling">自適應取樣</li>
+          <li data-en="Optimal test points">最佳測試點選擇</li>
+          <li data-en="Early stopping">提早停止</li>
+          <li data-en="Per-batch schedules">批次專屬排程</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       04 · 產品 — 引擎、平台與部署
+       --------------------------------------------------------------- -->
+  <section class="chapter chapter--right" id="product" data-chapter="4">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">04</span> <span data-en="Product · The System">Product · 產品</span></p>
+        <h2 class="display" data-reveal data-en="A production-facing system, not a research-only model">一套面向產線的系統，不是實驗室模型</h2>
+        <p class="lede" data-reveal data-en="An AI calibration engine, a production data platform, and deployment into the equipment the factory already runs.">AI 校準引擎、生產數據平台，以及與既有設備的部署整合。</p>
+        <p class="body" data-reveal data-en="The design principle is to <strong>work with the factory's existing equipment first</strong> — improve throughput without forcing a full production-line replacement.">設計原則是<strong>先跟工廠現有設備合作</strong> —— 在不更換整條產線的前提下提升產能。</p>
+
+        <dl class="specs" data-reveal>
+          <div><dt data-en="AI Calibration Engine">AI 校準引擎</dt><dd data-en="Batch / family learning">批次與傳感器族學習</dd></div>
+          <div><dt data-en="Prediction">預測輸出</dt><dd data-en="Parameters + confidence">參數 + 信心分數</dd></div>
+          <div><dt data-en="Data Platform">數據平台</dt><dd data-en="ID, batch, curves, QA">ID、批次、曲線、允收</dd></div>
+          <div><dt data-en="Deployment">部署整合</dt><dd data-en="Existing software & QA">對接既有軟體與 QA</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       05 · 效益與數據飛輪
+       --------------------------------------------------------------- -->
+  <section class="chapter" id="impact" data-chapter="5">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">05</span> <span data-en="Impact · Data Advantage">Impact · 效益與數據</span></p>
+        <h2 class="display" data-reveal data-en="Every batch improves the next one">每一批，都在改善下一批</h2>
+        <p class="lede" data-reveal data-en="Production data improves the model; the model lets more sensors skip full calibration; the line then produces more data.">生產數據改善模型，模型讓更多傳感器免完整校準，產線因此產生更多數據。</p>
+        <p class="body" data-reveal data-en="Illustrative calculation only — the real pass rate has to be measured in production. <strong>We do not assume how well it will work; we measure it.</strong>">以下為<strong>示意計算</strong> —— 實際通過率必須在產線上量測。我們不預設它會有多好，我們把它量出來。</p>
+
+        <figure class="figure" data-reveal>
+          <!-- 數據飛輪 -->
+          <svg viewBox="0 0 420 180" role="img" aria-label="數據飛輪示意圖：生產數據改善校準模型，模型讓更多傳感器免完整校準，產線因而產生更多數據">
+            <defs>
+              <marker id="fw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" fill="#E8B464"/>
+              </marker>
+            </defs>
+
+            <g font-family="ui-monospace,monospace" font-size="9" text-anchor="middle">
+              <rect x="14"  y="46" width="80" height="36" fill="none" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="54"  y="69" fill="#F2ECE2" fill-opacity=".85">生產數據</text>
+
+              <rect x="118" y="46" width="80" height="36" fill="#E8B464" fill-opacity=".07" stroke="#E8B464" stroke-opacity=".5"/>
+              <text x="158" y="69" fill="#E8B464">更好的模型</text>
+
+              <rect x="222" y="46" width="80" height="36" fill="#E8B464" fill-opacity=".07" stroke="#E8B464" stroke-opacity=".5"/>
+              <text x="262" y="69" fill="#E8B464">更多免校準</text>
+
+              <rect x="326" y="46" width="80" height="36" fill="none" stroke="#F2ECE2" stroke-opacity=".3"/>
+              <text x="366" y="69" fill="#F2ECE2" fill-opacity=".85">更多數據</text>
+            </g>
+
+            <!-- 前向箭頭 -->
+            <g stroke="#E8B464" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#fw)">
+              <line x1="97"  y1="64" x2="115" y2="64"/>
+              <line x1="201" y1="64" x2="219" y2="64"/>
+              <line x1="305" y1="64" x2="323" y2="64"/>
+            </g>
+
+            <!-- 回流 -->
+            <path d="M366 84 V120 H54 V84" fill="none" stroke="#C4622D" stroke-opacity=".65" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#fw)"/>
+            <text x="210" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#C4622D">資料回流，模型持續變強</text>
+
+            <line x1="14" y1="156" x2="406" y2="156" stroke="#46403B"/>
+            <text x="14" y="172" font-family="ui-monospace,monospace" font-size="8" fill="#46403B" letter-spacing="1">SENSOR ID · 批次 · 溫度 · 壓力 · 電壓 · 擬合曲線 · 允收結果</text>
+          </svg>
+          <figcaption data-en="Figure 05 — The flywheel: every production batch makes the next one cheaper to calibrate.">圖 05 — 數據飛輪：每一批生產，都讓下一批的校準更便宜。</figcaption>
+        </figure>
+
+        <dl class="specs" data-reveal>
+          <div><dt data-en="Illustrative batch">示意批次</dt><dd>10,000 <em data-en="sensors">顆</em></dd></div>
+          <div><dt data-en="Reference sample">完整校準樣本</dt><dd>500 <em data-en="sensors">顆</em></dd></div>
+          <div><dt data-en="At 50% QA pass">QA 通過 50%</dt><dd>−47.5 <em>%</em></dd></div>
+          <div><dt data-en="At 90% QA pass">QA 通過 90%</dt><dd>−85.5 <em>%</em></dd></div>
+        </dl>
+
+        <p class="body" data-reveal data-en="Sensor manufacturing is turning into a data problem — and AI can create value here long before we ever reach the robot.">傳感器製造正在變成一個數據問題 —— 而在走到機器人之前，AI 就已經能在這裡創造價值。</p>
+
+        <ul class="tags" data-reveal>
+          <li data-en="Manufacturing pressure: volumes up, cycles shorter">製造壓力：量增、週期縮短</li>
+          <li data-en="Data readiness: structured calibration data already exists">數據就緒：結構化校準資料已存在</li>
+          <li data-en="Physical AI tailwind: force &amp; contact-rich robotics">Physical AI 順風：力覺與接觸密集應用</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       商業模式與市場
+       --------------------------------------------------------------- -->
+  <section class="chapter chapter--wide" id="enable" data-chapter="6">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">—</span> <span data-en="Business · Market, Model &amp; Vision">Business · 市場、商業模式與願景</span></p>
+        <h2 class="display" data-reveal data-en="Win pressure sensors first, then move to force intelligence">先站穩壓力傳感器，再走向力覺與 Physical AI</h2>
+        <p class="lede" data-reveal data-en="We do not need to become a sensor hardware vendor. Start with a paid production validation, then move to recurring software revenue.">我們不需要變成一間傳感器硬體公司。先做付費的產線驗證，再轉為軟體訂閱收入。</p>
+
+        <div class="cards" data-reveal>
+          <article class="card">
+            <span class="idx">01</span>
+            <h3 data-en="Pilot &amp; Integration">試點與整合</h3>
+            <p data-en="Factory data connection, model validation, workflow deployment. One-time project fee.">產線數據對接、模型驗證、流程部署。一次性專案費。</p>
+          </article>
+          <article class="card">
+            <span class="idx">02</span>
+            <h3 data-en="Calibration Software">校準軟體</h3>
+            <p data-en="AI calibration engine, exception routing and a production UI. Annual / site licence.">AI 校準引擎、例外路由與產線操作介面。年度／站點授權。</p>
+          </article>
+          <article class="card">
+            <span class="idx">03</span>
+            <h3 data-en="Data Platform">數據平台</h3>
+            <p data-en="Traceability, model versioning, analytics and reporting. Subscription / enterprise licence.">追溯、模型版本、分析與報表。訂閱／企業授權。</p>
+          </article>
+          <article class="card">
+            <span class="idx">04</span>
+            <h3 data-en="Expansion Modules">擴充模組</h3>
+            <p data-en="Six-axis force/torque calibration and force-intelligence data tools. Module / project / licence.">六軸力覺校準、力覺數據工具。模組／專案／授權。</p>
+          </article>
+        </div>
+
+        <p class="body" data-reveal data-en="Our first market is sensor manufacturers with long calibration cycles and repeatable high-volume production — the buyer and the user are both clear. Pressure and force sensor makers come next; contact-rich robotics after that. <strong>We sit between calibration equipment, sensor software and future Physical AI infrastructure.</strong>">首個市場是校準週期長、可重複量產的傳感器製造商 —— 買方與使用者都很明確。壓力與力覺傳感器製造商是下一步，其後才是接觸密集的機器人應用。<strong>我們的位置，在校準設備、傳感器軟體與未來 Physical AI 基礎設施之間。</strong></p>
+
+        <ul class="tags" data-reveal>
+          <li data-en="TAM · sensor calibration, test &amp; manufacturing intelligence">TAM · 傳感器校準、測試與製造智能</li>
+          <li data-en="SAM · pressure &amp; force sensor manufacturers">SAM · 壓力與力覺傳感器製造商</li>
+          <li data-en="SOM · GBA / Mainland early-adopter factories">SOM · 大灣區／內地早期採用工廠</li>
+        </ul>
+
+        <div class="cards" data-reveal>
+          <article class="card">
+            <span class="idx">Y1</span>
+            <h3 data-en="Pressure Sensor Intelligence">壓力傳感器智能</h3>
+            <p data-en="AI calibration, the data platform, and a production pilot.">AI 校準、數據平台與產線試點。</p>
+          </article>
+          <article class="card">
+            <span class="idx">Y2–3</span>
+            <h3 data-en="Force Sensor Intelligence">力覺傳感器智能</h3>
+            <p data-en="Six-axis force/torque calibration, richer physical data, manufacturing analytics.">六軸力覺校準、更豐富的物理數據、製造分析。</p>
+          </article>
+          <article class="card">
+            <span class="idx">LONG</span>
+            <h3 data-en="Physical AI Data Infrastructure">Physical AI 數據基礎設施</h3>
+            <p data-en="Connect force, torque, tactile and robot-interaction data to support intelligent physical systems.">串接力、力矩、觸覺與機器人互動數據，支撐智能物理系統。</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------
+       聯繫
+       --------------------------------------------------------------- -->
+  <section class="chapter contact" id="contact" data-chapter="7">
+    <div class="wrap">
+      <div class="chapter__inner">
+        <p class="eyebrow" data-reveal><span class="num">—</span> <span data-en="Team · Start a Pilot">Team · 團隊</span></p>
+        <h2 class="display" data-reveal data-en="Bring us a calibration bottleneck">把你們的校準瓶頸帶來</h2>
+        <p class="lede" data-reveal data-en="Three founders spanning AI application development, computer vision and big data, and the sensor industry — matching the problem's three facets: algorithms, data and domain.">三位創辦人分別來自 AI 應用開發、電腦視覺與大數據、傳感器產業，對應這道題的三個面向：演算法、數據與領域。</p>
+
+        <!-- 注意：data-en 不可巢狀 —— applyLang() 直接換 innerHTML，
+             父元素帶 data-en 會把子元素整個抹掉。這裡一律只掛在葉節點上。 -->
+        <div class="cards founders" data-reveal>
+          <article class="card">
+            <span class="idx" data-en="Founder 1">創辦人 1</span>
+            <h3>
+              <span class="card__name">Arena</span>
+              <span class="card__role" data-en="AI Application Development Engineer">AI 應用開發工程師</span>
+            </h3>
+            <dl class="cv">
+              <div class="cv__grp">
+                <dt data-en="Education">學歷</dt>
+                <dd data-en="Double Master's Degrees · MSc Data Science &amp; Artificial Intelligence">雙碩士學位 · 數據科學與人工智能理學碩士</dd>
+              </div>
+              <div class="cv__grp">
+                <dt data-en="Focus">專注</dt>
+                <dd data-en="Smart City Technology · Big Data Application Technology · Full-Stack Development · LLM and Computer Vision Applications">數字孿生技術 · 大數據應用技術 · 全棧開發 · LLM 與電腦視覺應用</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="card">
+            <span class="idx" data-en="Founder 2">創辦人 2</span>
+            <h3>
+              <span class="card__name">Max</span>
+              <span class="card__role" data-en="Computer Vision &amp; Big Data Engineer">電腦視覺與大數據工程師</span>
+            </h3>
+            <dl class="cv">
+              <div class="cv__grp">
+                <dt data-en="Education">學歷</dt>
+                <dd data-en="BSc Preventive Medicine · MSc Data Science &amp; Artificial Intelligence">預防醫學學士 · 數據科學與人工智能理學碩士</dd>
+              </div>
+              <div class="cv__grp">
+                <dt data-en="Focus">專注</dt>
+                <dd data-en="Computer Vision &amp; AI · Segmentation / Pose Estimation / 3D Perception · Applied AI R&amp;D">電腦視覺與人工智能 · 影像分割／姿態估計／3D 感知 · 應用 AI 研發</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="card">
+            <span class="idx" data-en="Founder 3">創辦人 3</span>
+            <h3>
+              <span class="card__name">Roy</span>
+              <span class="card__role" data-en="Sensor Industry">傳感器產業</span>
+            </h3>
+            <dl class="cv">
+              <div class="cv__grp">
+                <dt data-en="Education &amp; Credentials">學歷 · 資質</dt>
+                <dd data-en="MBA · MSc Data Science &amp; Artificial Intelligence · Six Sigma Black Belt · Lean Manufacturing Continuous Improvement Champion · National Registered Senior Quality Engineer · National Registered Production Management Professional">工商管理碩士（MBA） · 數據科學與人工智能理學碩士 · 六西格瑪黑帶 · 精益生產持續改善倡導者 · 國家註冊高級質量工程師 · 國家註冊生產管理專業人才</dd>
+              </div>
+              <div class="cv__grp">
+                <dt data-en="Industry Experience">產業經歷</dt>
+                <dd>
+                  <ul class="xp">
+                    <li>
+                      <b data-en="International sensor company">國際傳感器企業</b>
+                      <span data-en="Operations Director — MEMS, Micfuse, force and torque sensors">營運總監 —— 負責 MEMS、Micfuse、力與扭矩傳感器</span>
+                    </li>
+                    <li>
+                      <b data-en="Pressure sensor manufacturer">壓力傳感器企業</b>
+                      <span data-en="Deputy General Manager — led the Pressure Sensor Business Unit, covering MEMS, Micfuse, torque and six-axis force/torque sensors">副總經理 —— 主管壓力傳感器事業部，涵蓋 MEMS、Micfuse、扭矩與六軸力／扭矩傳感器</span>
+                    </li>
+                    <li>
+                      <b data-en="Power technology company">電力科技企業</b>
+                      <span data-en="Founder &amp; Deputy General Manager">創辦人兼副總經理</span>
+                    </li>
+                  </ul>
+                </dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="manifesto" data-reveal data-en="From calibration data to <em>sensor intelligence</em>.">從校準數據，到<em>傳感器智能</em>。</p>
+    <div class="foot__row">
+      <span>© 2026 SensorFuture 智感未來</span>
+      <span>Hong Kong</span>
+      <span>Calibration AI · Sensor Data · Force Intelligence</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ==========================================================================
+     SCRIPT
+     ========================================================================== -->
+<script src="assets/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ############################################################################
+   § PALETTE — 改這裡 = 換整套視覺
+   ############################################################################ */
+const PALETTE = {
+  bg:    0x0A0908,   // 近黑底
+  ink:   0xF2ECE2,   // 骨白
+  gold:  0xE8B464,   // 暖金
+  ember: 0xC4622D,   // 深赭
+  ash:   0x6B6560,   // 灰燼
+  dim:   0x46403B    // 更弱
+};
+
+/* ############################################################################
+   § 環境探測 — WebGL 可用性、reduced-motion、效能分級
+   ############################################################################ */
+const html = document.documentElement;
+html.classList.add('js');
+
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINE    = matchMedia('(pointer: fine)').matches;
+
+function probeWebGL(){
+  try{
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl') ||
+               c.getContext('experimental-webgl');
+    if(!gl) return null;
+    // 判斷是否為軟體渲染（headless 環境常見）
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+    return { soft: /swiftshader|llvmpipe|software|basic render/i.test(r), renderer:r };
+  }catch(e){ return null; }
+}
+
+const GL = probeWebGL();
+
+/* 三個效能檔位。low 關閉 bloom —— headless/SwiftShader 必須能跑。 */
+function pickTier(){
+  if(!GL || GL.soft) return 'low';
+  const px = innerWidth * innerHeight;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  if(coarse || px > 2.6e6) return 'mid';
+  return 'high';
+}
+const TIER = pickTier();
+
+const TIERS = {
+  high: { dpr:1.75, maxPx:4.0e6, bloom:true,  dust:900, buildings:70, nodes:420, msaa:4, water:[96,64] },
+  mid:  { dpr:1.50, maxPx:2.2e6, bloom:true,  dust:400, buildings:45, nodes:260, msaa:0, water:[48,32] },
+  low:  { dpr:1.00, maxPx:1.3e6, bloom:false, dust:0,   buildings:30, nodes:160, msaa:0, water:null   }
+};
+const Q = TIERS[TIER];
+
+/* ############################################################################
+   § 色彩工具
+   ############################################################################ */
+const srgbToLin = c => (c <= 0.04045) ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+function lin(hex){
+  return [
+    srgbToLin(((hex >> 16) & 255) / 255),
+    srgbToLin(((hex >> 8)  & 255) / 255),
+    srgbToLin(( hex        & 255) / 255)
+  ];
+}
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const lerp = (a,b,t) => a + (b-a)*t;
+const smootherstep = t => { t = clamp01(t); return t*t*t*(t*(t*6-15)+10); };
+
+/* ############################################################################
+   § 色彩管線 —— 為什麼這樣寫（已對 r149 原始碼實測）
+
+   1) toneMapping：r149 的參數是
+          toneMapping: material.toneMapped ? renderer.toneMapping : NoToneMapping
+      **沒有 render-target 檢查**。所以若設 ACESFilmicToneMapping，場景會在
+      render target 內就被 tone map 掉，後處理再處理一次 = 二次壓縮。
+      → 故 renderer 保持 NoToneMapping，ACES 手寫進 composite。
+
+   2) outputEncoding：r149 的參數是
+          outputEncoding: (currentRenderTarget === null) ? renderer.outputEncoding
+                        : (isXRRenderTarget ? ... : LinearEncoding)
+      **有** render-target 檢查 —— 渲染到 RT 時一律 LinearEncoding。
+      → 全程線性 HDR，sRGB 編碼只在 composite 對螢幕做一次。
+      （自訂 ShaderMaterial 不會自動套 linearToOutputTexel，
+        因為它沒有 #include <encodings_fragment>，所以不會二次編碼。）
+
+   3) 近黑底必須在 tone map 與 encode **之後**才疊加：
+      實測 ACES 作用於 lin(#0A0908) 會落到 #010101（RRT 的 toe 把暗部輾平），
+      故底色以 screen blend 疊在最後，保證無幾何處精確等於 #0A0908。
+   ############################################################################ */
+const C = hex => new THREE.Color().setRGB(...lin(hex));
+
+/* 底色用**顯示空間**（sRGB）數值：composite 的那一點已經是編碼後的顯示值，
+   若誤傳線性值（#0A0908 的線性約為 0.0033）寫進 framebuffer 會得到 #010101。 */
+const srgbVec = hex => new THREE.Color(
+  ((hex >> 16) & 255) / 255,
+  ((hex >> 8)  & 255) / 255,
+  ( hex        & 255) / 255
+);
+
+const canvas = document.getElementById('stage');
+let renderer = null;
+
+/* 3D 把手提升到 IIFE 頂層：下方的相機編排與場景模組在 guard **之外**執行
+   （UI 必須在沒有 WebGL 時也能運作），因此這些綁定不能留在 guard 的區塊作用域內。
+   無 WebGL 時它們保持 null，取用處一律先判空。 */
+let scene = null, camera = null, POST = null;
+let keyLight = null, rimLight = null, fillLight = null;
+let scrollRaw = 0, scrollSmooth = 0;
+/* 主迴圈狀態同樣提升到頂層：診斷區塊位於 WebGL guard 之外，
+   若這些留在 guard 內（區塊作用域），診斷一讀到就會 ReferenceError。 */
+let visible = true, idleFrames = 0, stride = 1, ticks = 0, draws = 0;
+let updateCamera = function(){};
+let updateScenes = function(){};
+let onResizeExtra = function(){};
+
+if(GL){
+  try{
+    renderer = new THREE.WebGLRenderer({
+      canvas, antialias:false, alpha:false, stencil:false, depth:true,
+      powerPreference:'high-performance'
+    });
+  }catch(e){ renderer = null; }
+}
+
+if(!renderer){
+  html.classList.add('no-webgl');
+}else{
+
+if(THREE.REVISION !== '149'){
+  console.warn('[SensorFuture] 預期 three r149，實際為 r' + THREE.REVISION);
+}
+
+renderer.setClearColor(0x000000, 1);
+renderer.outputEncoding = THREE.LinearEncoding;   // 全程線性；sRGB 只在 composite 做一次
+renderer.toneMapping    = THREE.NoToneMapping;    // ACES 手寫；見上方 § 色彩管線
+renderer.autoClear      = true;
+
+scene  = new THREE.Scene();
+camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+
+/* 霧色為純黑：幾何淡出後由 composite 的底色接續，兩者不互相污染 */
+scene.fog = new THREE.FogExp2(0x000000, 0.055);
+
+/* —— 燈光：暖色主光 + 冷色輪廓 + 極低環境 —— */
+keyLight  = new THREE.PointLight(0xffffff, 0, 300, 2);
+keyLight.color.setRGB(...lin(PALETTE.gold));
+rimLight  = new THREE.PointLight(0xffffff, 0, 300, 2);
+rimLight.color.setRGB(...lin(PALETTE.ember));
+fillLight = new THREE.AmbientLight(0xffffff, 0.18);
+fillLight.color.setRGB(...lin(0x2A2622));
+
+scene.add(keyLight, rimLight, fillLight);
+
+/* ############################################################################
+   § 後處理 —— 僅用核心 API（r149 沒有 examples/js，addon 不存在）
+
+   圖（DAG，非逐幀 ping-pong，所以不會有回饋或過期）：
+     scene ──► rtScene ──► rtBright(1/2) ──► rtBlurA1(1/2,H) ──► rtBlurB1(1/2,V)
+                                                                    │
+                                                                    └──► rtBlurA2(1/4,H) ──► rtBlurB2(1/4,V)
+     composite 取樣 rtScene + rtBlurB1 + rtBlurB2
+   ############################################################################ */
+POST = {
+  scene:null, bright:null, a1:null, b1:null, a2:null, b2:null,
+  w:0, h:0,
+  quad:null, quadScene:null, quadCam:null,
+  mBright:null, mBlur:null, mComposite:null,
+  enabled:true,
+  grade:{ exposure:1.02, bloom:.85, threshold:1.05, knee:.6, vignette:.42, grain:.035 }
+};
+
+const VERT = `
+varying vec2 vUv;
+void main(){
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+/* —— 亮部萃取：只留高光，供 bloom 使用 —— */
+const FRAG_BRIGHT = `
+uniform sampler2D tDiffuse;
+uniform float uThreshold;
+uniform float uKnee;
+varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float s = clamp((l - uThreshold) / max(uKnee, 1e-4), 0.0, 1.0);
+  s = s * s * (3.0 - 2.0 * s);          // smoothstep，避免硬邊閃爍
+  gl_FragColor = vec4(c * s, 1.0);
+}`;
+
+/* —— 可分離高斯：9 tap，利用線性取樣等效 13 tap —— */
+const FRAG_BLUR = `
+uniform sampler2D tDiffuse;
+uniform vec2 uDir;
+varying vec2 vUv;
+void main(){
+  vec3 s = texture2D(tDiffuse, vUv).rgb * 0.2270270270;
+  s += texture2D(tDiffuse, vUv + uDir * 1.3846153846).rgb * 0.3162162162;
+  s += texture2D(tDiffuse, vUv - uDir * 1.3846153846).rgb * 0.3162162162;
+  s += texture2D(tDiffuse, vUv + uDir * 3.2307692308).rgb * 0.0702702703;
+  s += texture2D(tDiffuse, vUv - uDir * 3.2307692308).rgb * 0.0702702703;
+  gl_FragColor = vec4(s, 1.0);
+}`;
+
+/* —— 合成：ACES → 暗角 → sRGB 編碼 → 疊底色 → 顆粒 —— */
+const FRAG_COMPOSITE = `
+uniform sampler2D tScene;
+uniform sampler2D tBloom1;
+uniform sampler2D tBloom2;
+uniform vec2  uRes;
+uniform vec3  uBg;
+uniform float uTime;
+uniform float uExposure;
+uniform float uBloom;
+uniform float uVignette;
+uniform float uGrain;
+varying vec2 vUv;
+
+/* ACES filmic（Narkowicz 近似） */
+vec3 aces(vec3 x){
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+/* 線性 → sRGB */
+vec3 toSRGB(vec3 c){
+  c = max(c, vec3(0.0));
+  return mix(c * 12.92,
+             1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055,
+             step(vec3(0.0031308), c));
+}
+
+void main(){
+  vec3  sceneC = texture2D(tScene, vUv).rgb;
+  vec3  bloom  = texture2D(tBloom1, vUv).rgb * 0.62
+               + texture2D(tBloom2, vUv).rgb * 0.38;
+
+  vec3  c = sceneC + bloom * uBloom;
+  c = aces(c * uExposure);
+  c = toSRGB(c);
+
+  /* 暗角只作用於光，不作用於底色，否則角落會低於 #0A0908 */
+  vec2  q = (vUv - 0.5) * vec2(uRes.x / max(uRes.y, 1.0), 1.0);
+  c *= clamp(1.0 - uVignette * dot(q, q) * 1.15, 0.0, 1.0);
+
+  /* 底色：screen blend。無幾何處 c=0 → 結果精確等於 uBg */
+  c = uBg + c * (1.0 - uBg);
+
+  /* 顆粒只加在中间調與高光，保持黑場乾淨（也符合底片行為） */
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float n = fract(sin(dot(vUv * uRes + uTime * 60.0, vec2(12.9898, 78.233))) * 43758.5453);
+  c += (n - 0.5) * uGrain * smoothstep(0.06, 0.30, luma);
+
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+function makeRT(w, h, opts){
+  const rt = new THREE.WebGLRenderTarget(Math.max(1, w|0), Math.max(1, h|0), Object.assign({
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.UnsignedByteType,
+    depthBuffer: false,
+    stencilBuffer: false
+  }, opts));
+  rt.texture.generateMipmaps = false;
+  return rt;
+}
+
+function buildPost(){
+  POST.quadScene = new THREE.Scene();
+  POST.quadCam   = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  POST.quad      = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
+  POST.quad.frustumCulled = false;
+  POST.quadScene.add(POST.quad);
+
+  const shared = { tDiffuse:{ value:null }, uDir:{ value:new THREE.Vector2() } };
+
+  POST.mBright = new THREE.ShaderMaterial({
+    uniforms:{ tDiffuse:{value:null}, uThreshold:{value:POST.grade.threshold}, uKnee:{value:POST.grade.knee} },
+    vertexShader:VERT, fragmentShader:FRAG_BRIGHT, depthTest:false, depthWrite:false
+  });
+  POST.mBlur = new THREE.ShaderMaterial({
+    uniforms: shared, vertexShader:VERT, fragmentShader:FRAG_BLUR,
+    depthTest:false, depthWrite:false
+  });
+  POST.mComposite = new THREE.ShaderMaterial({
+    uniforms:{
+      tScene:{value:null}, tBloom1:{value:null}, tBloom2:{value:null},
+      uRes:{value:new THREE.Vector2()}, uBg:{value:srgbVec(PALETTE.bg)},
+      uTime:{value:0}, uExposure:{value:POST.grade.exposure}, uBloom:{value:POST.grade.bloom},
+      uVignette:{value:POST.grade.vignette}, uGrain:{value:POST.grade.grain}
+    },
+    vertexShader:VERT, fragmentShader:FRAG_COMPOSITE, depthTest:false, depthWrite:false
+  });
+}
+
+function disposeRT(rt){ if(rt) rt.dispose(); }
+
+function resizePost(w, h){
+  const hi = (TIER !== 'low');
+  const type = hi ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
+  disposeRT(POST.scene); disposeRT(POST.bright);
+  disposeRT(POST.a1); disposeRT(POST.b1); disposeRT(POST.a2); disposeRT(POST.b2);
+
+  /* 場景：全 drawing-buffer 解析度，帶深度，高/中檔開 MSAA */
+  POST.scene  = makeRT(w, h, { type, depthBuffer:true, samples:Q.msaa });
+
+  if(hi){
+    const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
+    const qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+    POST.bright = makeRT(hw, hh, { type });
+    POST.a1     = makeRT(hw, hh, { type });
+    POST.b1     = makeRT(hw, hh, { type });
+    POST.a2     = makeRT(qw, qh, { type });
+    POST.b2     = makeRT(qw, qh, { type });
+  }else{
+    POST.bright = POST.a1 = POST.b1 = POST.a2 = POST.b2 = null;
+  }
+  POST.w = w; POST.h = h;
+  POST.mComposite.uniforms.uRes.value.set(w, h);
+}
+
+/* 畫一個全螢幕三角形（比 quad 少一次插值，且無對角接縫） */
+function blit(material, target){
+  POST.quad.material = material;
+  renderer.setRenderTarget(target);
+  renderer.render(POST.quadScene, POST.quadCam);
+}
+
+function renderPost(){
+  const u = POST.mComposite.uniforms;
+
+  /* 1. 場景 → rtScene（r149 此處輸出為 LinearEncoding，故持有線性 HDR） */
+  renderer.setRenderTarget(POST.scene);
+  renderer.clear();
+  renderer.render(scene, camera);
+
+  /* 記下場景的繪製統計：renderer.info 只反映**最後一次** render，
+     若不在此處取值，之後讀到的永遠是合成 quad 的 1 call / 2 tris。 */
+  POST.stats = {
+    calls: renderer.info.render.calls,
+    tris:  renderer.info.render.triangles
+  };
+
+  if(POST.enabled && POST.bright){
+    /* 2. 亮部萃取（1/2） */
+    POST.mBright.uniforms.tDiffuse.value = POST.scene.texture;
+    blit(POST.mBright, POST.bright);
+
+    /* 3. 一級模糊：H 再 V，皆在 1/2 */
+    const hw = POST.bright.width, hh = POST.bright.height;
+    POST.mBlur.uniforms.tDiffuse.value = POST.bright.texture;
+    POST.mBlur.uniforms.uDir.value.set(1 / hw, 0);
+    blit(POST.mBlur, POST.a1);
+
+    POST.mBlur.uniforms.tDiffuse.value = POST.a1.texture;
+    POST.mBlur.uniforms.uDir.value.set(0, 1 / hh);
+    blit(POST.mBlur, POST.b1);
+
+    /* 4. 二級模糊：對已模糊的結果再降採樣，得到更寬的暈散 */
+    const qw = POST.a2.width, qh = POST.a2.height;
+    POST.mBlur.uniforms.tDiffuse.value = POST.b1.texture;
+    POST.mBlur.uniforms.uDir.value.set(1 / qw, 0);
+    blit(POST.mBlur, POST.a2);
+
+    POST.mBlur.uniforms.tDiffuse.value = POST.a2.texture;
+    POST.mBlur.uniforms.uDir.value.set(0, 1 / qh);
+    blit(POST.mBlur, POST.b2);
+
+    u.tBloom1.value = POST.b1.texture;
+    u.tBloom2.value = POST.b2.texture;
+    u.uBloom.value  = POST.grade.bloom;
+  }else{
+    /* low 檔：無 bloom，composite 直接取樣場景 —— 省下 5 個 pass */
+    u.uBloom.value  = 0;
+  }
+
+  /* 5. 合成 → 螢幕 */
+  u.tScene.value = POST.scene.texture;
+  blit(POST.mComposite, null);
+
+  renderer.setRenderTarget(null);
+}
+
+buildPost();
+
+/* ############################################################################
+   § 尺寸
+   ############################################################################ */
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  const dpr = Math.min(devicePixelRatio || 1, Q.dpr);
+
+  /* 像素預算：避免高解析螢幕把 GPU 拖垮 */
+  let scale = dpr;
+  let pw = w * scale, ph = h * scale;
+  const px = pw * ph;
+  if(px > Q.maxPx) scale *= Math.sqrt(Q.maxPx / px);
+
+  renderer.setPixelRatio(scale);
+  renderer.setSize(w, h, false);
+
+  const bw = Math.floor(w * scale), bh = Math.floor(h * scale);
+  resizePost(bw, bh);
+
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  onResizeExtra();
+}
+
+addEventListener('resize', () => {
+  clearTimeout(resize._t);
+  resize._t = setTimeout(resize, 140);
+}, { passive:true });
+
+/* ############################################################################
+   § 燈光隨相機移動
+
+   世界橫跨 z = 0 到 z = -108，固定光源不可能照亮全部八個場景。
+   把主光與輪廓光掛在相機底下，等同於「攝影組帶著燈走」——
+   每個鏡頭的光比因此保持一致，也省下八組燈光。
+   ############################################################################ */
+scene.add(camera);                       // 相機需在場景圖內，子物件才會被更新
+keyLight.position.set(3.2, 3.6, 4.4);
+rimLight.position.set(-4.6, -1.8, -3.2);
+
+/* distance 一定要給：
+   在 r149 的舊版光照模式（physicallyCorrectLights = false）下，
+   distance = 0 會讓 getDistanceAttenuation() 直接 return 1.0 —— 也就是
+   **完全不做距離衰減**，intensity 等於無衰減地打滿全場，必定過曝。
+   給定 distance 後才是熟悉的 pow(1 - d/distance, decay) 衰減。 */
+keyLight.distance = 24; keyLight.decay = 2; keyLight.intensity = 2.6;
+rimLight.distance = 24; rimLight.decay = 2; rimLight.intensity = 1.7;
+
+camera.add(keyLight, rimLight);
+
+/* ############################################################################
+   § 主迴圈
+   ############################################################################ */
+if('IntersectionObserver' in window){
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; },
+    { threshold:0 }).observe(canvas);
+}
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden) clock.getDelta();
+});
+
+const clock = new THREE.Clock();
+let frame = 0;
+
+function tick(){
+  requestAnimationFrame(tick);
+  ticks++;
+  if(document.hidden || !visible) return;
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t  = clock.elapsedTime;
+
+  /* 靜止 2 秒後降為 30fps：場景仍在呼吸，只是降頻 */
+  const moving = Math.abs(scrollRaw - scrollSmooth) > 1e-4;
+  idleFrames = moving ? 0 : idleFrames + 1;
+  stride = idleFrames > 120 ? 2 : 1;
+  if((frame++ % stride) !== 0) return;
+  draws++;
+
+  updateCamera(dt);
+  updateScenes(t, dt);
+
+  POST.mComposite.uniforms.uTime.value = t;
+  if(POST.mBright) POST.mBright.uniforms.uThreshold.value = POST.grade.threshold;
+
+  renderPost();
+}
+
+/* updateCamera / updateScenes / onResizeExtra 已於上方提升，由相機與場景模組覆寫 */
+
+resize();
+tick();
+
+/* 供主控台微調用 */
+window.SF = { THREE, renderer, scene, camera, POST, PALETTE, TIER, Q, lin, C };
+
+} /* end webgl guard */
+
+/* ############################################################################
+   § 世界佈局 —— 八個場景錨點與八個鏡頭
+
+   世界是**一個連續空間**，不是八個獨立場景。相機沿滾動路徑在其中飛航，
+   錨點大約相隔 16–18 單位，配合指數霧，相鄰場景在構圖上互不干擾。
+   ############################################################################ */
+const ANCH = [
+  new THREE.Vector3(  0,  0.0,    0),   // 0 HERO
+  new THREE.Vector3(  0,  0.6,  -16),   // 1 SENSE
+  new THREE.Vector3(  7,  0.5,  -32),   // 2 TOUCH
+  new THREE.Vector3( -4,  2.4,  -47),   // 3 MIND
+  new THREE.Vector3(  6, -3.0,  -63),   // 4 CITY
+  new THREE.Vector3( -5,  1.0,  -79),   // 5 BODY
+  new THREE.Vector3(  1,  3.4,  -94),   // 6 ENABLE
+  new THREE.Vector3(  0,  1.4, -108)    // 7 CONTACT
+];
+
+/* 每個鏡頭：相機位置、看向的**世界座標點**、水平視角、橫向平移。
+   看向目標以點插值、不以旋轉插值，故結構上不可能有萬向鎖問題。
+
+   `pan` 把看向目標沿相機右向量平移，讓主體離開畫面正中 ——
+   版面把文字放在哪一側，主體就該讓到另一側去，兩者不互相壓。
+   正值 = 看向點右移 = 主體偏左；負值反之。 */
+const SHOTS = [
+  /*             pos                    look                  hfov  pan */
+  { pos:[  0.00, 4.40,   10.2], look:[  0, 0.40,   -0.6], hfov:52, pan:-1.7 }, // HERO   文字左
+  { pos:[  0.00, 1.31,   -4.5], look:[  0, 0.80,  -16.0], hfov:40, pan:-1.8 }, // SENSE  文字左
+  { pos:[  2.29, 1.55,  -21.5], look:[  7, 0.90,  -32.0], hfov:44, pan: 1.6 }, // TOUCH  文字右
+  { pos:[ -0.60, 3.86,  -36.1], look:[ -4, 2.40,  -47.0], hfov:46, pan:-1.8 }, // MIND   文字左
+  { pos:[  0.35,-1.03,  -53.2], look:[  6,-3.00,  -63.0], hfov:56, pan: 1.8 }, // CITY   文字右
+  { pos:[  0.91, 1.88,  -69.2], look:[ -5, 1.00,  -79.0], hfov:44, pan:-1.8 }, // BODY   文字左
+  { pos:[ -2.53, 4.76,  -83.1], look:[  1, 3.40,  -94.0], hfov:50, pan: 0.0 }, // ENABLE 通欄
+  { pos:[  0.00, 2.16,  -96.5], look:[  0, 1.40, -108.0], hfov:46, pan:-1.5 }  // CONTACT 文字左
+];
+const N_SHOTS = SHOTS.length;
+
+if(scene) scene.fog.density = 0.042;
+
+/* ############################################################################
+   § 滾動傳導 —— 原生 scrollY → 小數章節值（如 2.35）
+
+   以「區段中心」而非「總高度百分比」對齊，因此各區段高度不同也不會走鐘。
+   精確值（scrollRaw）驅動導航與無障礙；阻尼後的平滑值驅動相機。
+   ############################################################################ */
+const secs = Array.from(document.querySelectorAll('[data-chapter]'));
+let marks = [];
+
+function measureTimeline(){
+  const y = window.scrollY || window.pageYOffset || 0;
+  marks = secs.map(s => {
+    const r = s.getBoundingClientRect();
+    return r.top + y + r.height * 0.5;      // 區段中心（頁面座標）
+  });
+}
+
+function readScroll(){
+  const c = (window.scrollY || window.pageYOffset || 0) + innerHeight * 0.5;
+  let i = 0;
+  while(i < marks.length - 1 && c > marks[i + 1]) i++;
+  const t = (i < marks.length - 1)
+    ? clamp01((c - marks[i]) / Math.max(1, marks[i + 1] - marks[i]))
+    : 1;
+  scrollRaw = i + t;
+}
+
+/* ############################################################################
+   § 相機編排
+   ############################################################################ */
+const posCurve = new THREE.CatmullRomCurve3(SHOTS.map(s => new THREE.Vector3(...s.pos)),  false, 'centripetal');
+const tgtCurve = new THREE.CatmullRomCurve3(SHOTS.map(s => new THREE.Vector3(...s.look)), false, 'centripetal');
+
+/* 在每個關鍵幀兩端留平台：相機離開與進入每個鏡頭時，速度與加速度皆為零。
+   這就是「每個區段像一個新鏡頭」而不會變成連續滑行的原因。 */
+const HOLD = 0.22;
+function holdEase(t){
+  return smootherstep((t - HOLD) / (1 - 2 * HOLD));
+}
+
+const camPos    = new THREE.Vector3();
+const camTarget = new THREE.Vector3();
+const _lookM    = new THREE.Matrix4();
+const _dir      = new THREE.Vector3();
+const _right    = new THREE.Vector3();
+
+scrollSmooth = scrollRaw = 0;
+
+updateCamera = function(dt){
+  /* 阻尼只施加於純量進度，不分別施加於位置與目標，
+     否則靜止時的構圖永遠不等於編排的鏡頭。 */
+  const k = REDUCED ? 1e9 : 7.0;
+  scrollSmooth += (scrollRaw - scrollSmooth) * (1 - Math.exp(-dt * k));
+  if(Math.abs(scrollRaw - scrollSmooth) < 1e-5) scrollSmooth = scrollRaw;
+
+  const i = Math.min(N_SHOTS - 2, Math.floor(scrollSmooth));
+  const t = clamp01(scrollSmooth - i);
+
+  /* reduced-motion：直接吸附到關鍵幀，只在區段交接處切換 */
+  const e = REDUCED ? (t < 0.5 ? 0 : 1) : holdEase(t);
+
+  const u = clamp01((i + e) / (N_SHOTS - 1));
+  posCurve.getPoint(u, camPos);
+  tgtCurve.getPoint(u, camTarget);
+
+  /* 橫向平移看向點：先由「相機→目標」求出右向量，再把目標推開。
+     順序不能顛倒 —— 右向量得先有視線方向才算得出來。 */
+  const pan = lerp(SHOTS[i].pan || 0, SHOTS[i + 1].pan || 0, e);
+  if(pan !== 0){
+    _dir.subVectors(camTarget, camPos).normalize();
+    _right.crossVectors(_dir, camera.up).normalize();
+    camTarget.addScaledVector(_right, pan);
+  }
+
+  camera.position.copy(camPos);
+  _lookM.lookAt(camPos, camTarget, camera.up);
+  camera.quaternion.setFromRotationMatrix(_lookM);
+
+  /* 鎖定**水平**視角：任何視窗比例下構圖都成立（直式螢幕不會被裁掉主體） */
+  const hfov = lerp(SHOTS[i].hfov, SHOTS[i + 1].hfov, e);
+  const vfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov) / 2) / Math.max(camera.aspect, 0.2));
+  camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vfov), 24, 96);
+  camera.updateProjectionMatrix();
+
+  /* 霧隨鏡頭遠近微調：近景更通透，遠景更有空氣感 */
+  scene.fog.density = lerp(0.052, 0.030, u);
+};
+
+/* ############################################################################
+   § UI —— 逐字浮現、導航狀態、自訂游標
+   ############################################################################ */
+
+/* 逐「單位」切詞：拉丁詞整塊、CJK 逐字、空白保留。
+   中文沒有空格，不能套用英文的分詞方式，否則整句會變成一個 token。 */
+function tokenise(el){
+  if(REDUCED || el.dataset.tok) return;
+  const text = el.textContent;
+  if(!text.trim()) return;
+  el.dataset.tok = '1';
+  el.setAttribute('aria-label', text.replace(/\s+/g, ' ').trim());
+
+  const units = text.match(
+    /[㐀-䶿一-鿿豈-﫿　-〿＀-￯]|[A-Za-z0-9][A-Za-z0-9'’‐-―.\-]*|\s+|./gu
+  ) || [];
+
+  const frag = document.createDocumentFragment();
+  units.forEach((un, i) => {
+    const s = document.createElement('span');
+    s.className = 'token';
+    s.textContent = un;
+    s.style.transitionDelay = (i * 26) + 'ms';
+    frag.appendChild(s);
+  });
+  el.textContent = '';
+  el.appendChild(frag);
+}
+
+/* —— 語言切換：預設繁體中文，data-en 提供英文 ——
+   在切詞之前先把原文記進 data-zh，切換時還原再重切，逐字浮現不受影響。 */
+const i18nEls = Array.from(document.querySelectorAll('[data-en]'));
+i18nEls.forEach(el => { el.dataset.zh = el.innerHTML; });
+
+const i18nAriaEls = Array.from(document.querySelectorAll('[data-en-aria]'));
+i18nAriaEls.forEach(el => { el.dataset.zhAria = el.getAttribute('aria-label') || ''; });
+
+const langBtn = document.getElementById('langsw');
+let lang = 'zh';
+
+function applyLang(next){
+  lang = next;
+  const en = (next === 'en');
+  document.documentElement.lang = en ? 'en' : 'zh-Hant-HK';
+
+  i18nEls.forEach(el => { el.innerHTML = en ? el.dataset.en : el.dataset.zh; });
+  i18nAriaEls.forEach(el => {
+    el.setAttribute('aria-label', en ? el.dataset.enAria : el.dataset.zhAria);
+  });
+
+  /* 內容換過，重新切詞 */
+  document.querySelectorAll('[data-tok]').forEach(el => { delete el.dataset.tok; });
+  document.querySelectorAll('[data-reveal]').forEach(el => {
+    const h = el.querySelector('h1, h2, .display, .hero__zh, .manifesto');
+    if(h) tokenise(h);
+  });
+
+  if(langBtn){
+    langBtn.textContent = en ? '中' : 'EN';
+    langBtn.setAttribute('aria-pressed', en ? 'true' : 'false');
+  }
+}
+
+if(langBtn){
+  langBtn.setAttribute('aria-pressed', 'false');
+  langBtn.addEventListener('click', () => applyLang(lang === 'en' ? 'zh' : 'en'));
+}
+
+document.querySelectorAll('[data-reveal]').forEach(el => {
+  const h = el.querySelector('h1, h2, .display, .hero__zh, .manifesto');
+  if(h) tokenise(h);
+});
+
+const revealIO = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if(en.isIntersecting){
+      en.target.classList.add('is-in');
+      revealIO.unobserve(en.target);
+    }
+  });
+}, { rootMargin:'0px 0px -12% 0px', threshold:0.08 });
+
+document.querySelectorAll('[data-reveal]').forEach(el => revealIO.observe(el));
+
+/* —— 導航狀態 —— */
+const navLinks = Array.from(document.querySelectorAll('.topnav a, .rail a'));
+const byId = new Map();
+navLinks.forEach(a => {
+  const id = a.getAttribute('href').slice(1);
+  if(!byId.has(id)) byId.set(id, []);
+  byId.get(id).push(a);
+});
+
+let activeId = '';
+const activeIO = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if(!en.isIntersecting) return;
+    const id = en.target.id;
+    if(id === activeId) return;
+    activeId = id;
+    navLinks.forEach(a => a.removeAttribute('aria-current'));
+    (byId.get(id) || []).forEach(a => a.setAttribute('aria-current', 'true'));
+  });
+}, { rootMargin:'-45% 0px -45% 0px', threshold:0 });
+secs.forEach(s => activeIO.observe(s));
+
+/* —— 自訂游標：僅精細指標裝置 —— */
+const cursorEl = document.getElementById('cursor');
+if(FINE && cursorEl){
+  let mx = innerWidth / 2, my = innerHeight / 2, cx = mx, cy = my, raf = 0;
+  const grow = () => html.classList.add('cursor-grow');
+  const shrink = () => html.classList.remove('cursor-grow');
+
+  addEventListener('pointermove', ev => {
+    mx = ev.clientX; my = ev.clientY;
+    cx = mx; cy = my;                       // 首次出現時直接定位，不從畫面中央飄過去
+    html.classList.add('cursor-on');
+    if(!raf) raf = requestAnimationFrame(follow);
+  }, { passive:true });
+
+  function follow(){
+    raf = 0;
+    cx = lerp(cx, mx, REDUCED ? 1 : 0.2);
+    cy = lerp(cy, my, REDUCED ? 1 : 0.2);
+    cursorEl.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)';
+    if(Math.abs(mx - cx) > .1 || Math.abs(my - cy) > .1) raf = requestAnimationFrame(follow);
+  }
+
+  document.querySelectorAll('a, button, .card').forEach(el => {
+    el.addEventListener('pointerenter', grow);
+    el.addEventListener('pointerleave', shrink);
+  });
+  follow();
+}
+
+/* —— 時間軸：載入後量測一次，resize 後重測 —— */
+function remeasure(){
+  measureTimeline();
+  readScroll();
+  scrollSmooth = scrollRaw;
+}
+addEventListener('scroll', readScroll, { passive:true });
+addEventListener('load', remeasure);
+remeasure();
+
+/* ############################################################################
+   § 診斷（僅在 ?debug 時啟用）—— 供 headless 驗證讀取
+   ############################################################################ */
+if(renderer && /[?&]debug\b/.test(location.search)){
+  const pre = document.createElement('pre');
+  pre.id = 'dbg';
+  pre.style.cssText =
+    'position:fixed;left:0;bottom:0;z-index:999;margin:0;padding:10px 12px;' +
+    'font:11px/1.5 ui-monospace,monospace;color:#7dffb0;background:#000d;' +
+    'max-width:100vw;white-space:pre-wrap;pointer-events:none';
+  document.body.appendChild(pre);
+
+  /* 用 timer 而非 rAF：headless 的 --dump-dom 模式不會推進 rAF，
+     診斷資訊必須靠計時器才會被寫進去。 */
+  setTimeout(report, 2500);
+
+  /* ?goto=N —— 以 JS 捲到第 N 章。
+     headless 用 URL hash 觸發的原生捲動常拿到空白合成畫面，
+     這個參數讓截圖驗證繞開該路徑。 */
+  const gm = location.search.match(/[?&]goto=(\d+)/);
+  if(gm){
+    const n = Math.max(0, Math.min(secs.length - 1, +gm[1]));
+    /* marks[n] 是區段**中心**的頁面座標，而 readScroll() 取的是**視窗中心**
+       （scrollY + innerHeight/2）。故捲動量必須扣掉半個視窗高，否則視窗中心
+       會落後半個畫面，看到的永遠是下一章的內容。
+       又：html{scroll-behavior:smooth} 會把 scrollTo 變成動畫，headless 下不可靠。 */
+    window.scrollTo({ top: Math.max(0, marks[n] - innerHeight * 0.5), behavior: 'instant' });
+    readScroll();                          /* 由同一個來源重算，不手動指定 */
+    scrollSmooth = scrollRaw;              /* 直接吸附，省去阻尼追趕 */
+    document.querySelectorAll('[data-reveal]').forEach(el => el.classList.add('is-in'));
+  }
+
+  function report(){
+    const info = renderer.info;
+    const lines = [
+      'REVISION   ' + THREE.REVISION,
+      'TIER       ' + TIER + '   (softGL=' + (GL ? GL.soft : 'n/a') + ')',
+      'renderer   ' + (GL && GL.renderer ? GL.renderer.slice(0, 60) : '?'),
+      'buffer     ' + renderer.domElement.width + 'x' + renderer.domElement.height +
+                     '   dpr=' + renderer.getPixelRatio().toFixed(2),
+      'calls      ' + info.render.calls + '    tris=' + info.render.triangles,
+      'geometries ' + info.memory.geometries + '    textures=' + info.memory.textures,
+      'post.scene ' + (POST.scene ? POST.scene.width + 'x' + POST.scene.height : 'none') +
+                     '    bloom=' + (POST.bright ? POST.bright.width + 'x' + POST.bright.height : 'off'),
+      'bg uniform ' + POST.mComposite.uniforms.uBg.value.toArray()
+                        .map(v => v.toFixed(4)).join(', '),
+      'camera     ' + camera.position.toArray().map(v => v.toFixed(2)).join(', ') +
+                     '   fov=' + camera.fov.toFixed(1),
+      'scroll     raw=' + scrollRaw.toFixed(3) + '  smooth=' + scrollSmooth.toFixed(3),
+      'anchors    ' + ANCH.length + '   shots=' + N_SHOTS,
+      'fallback   ' + html.classList.contains('no-webgl'),
+      'docH       ' + document.documentElement.scrollHeight + '  vh=' + innerHeight,
+      'scrollY    ' + (window.scrollY || 0) + '   hash=' + (location.hash || '-'),
+      'marks      ' + marks.map(v => Math.round(v)).join(', '),
+      'secHeights ' + secs.map(s => Math.round(s.getBoundingClientRect().height)).join(', '),
+      'reveal     ' + document.querySelectorAll('[data-reveal].is-in').length +
+                     ' / ' + document.querySelectorAll('[data-reveal]').length + ' in-view',
+      'topbar     opacity=' + getComputedStyle(document.querySelector('.topbar')).opacity,
+      'brandRect  ' + (() => { const r = document.querySelector('.brand img').getBoundingClientRect();
+                               return Math.round(r.left) + ',' + Math.round(r.top) + ' ' +
+                                      Math.round(r.width) + 'x' + Math.round(r.height); })(),
+      'canvasRect ' + (() => { const r = renderer.domElement.getBoundingClientRect();
+                               return Math.round(r.width) + 'x' + Math.round(r.height) +
+                                      ' @' + Math.round(r.left) + ',' + Math.round(r.top); })(),
+      'secRects   ' + secs.map(s => { const r = s.getBoundingClientRect();
+                              return Math.round(r.top) + '..' + Math.round(r.bottom); }).join(' '),
+      'sceneDraw  ' + (POST.stats ? POST.stats.calls + ' calls / ' + POST.stats.tris + ' tris'
+                                  : 'n/a（尚未繪製）'),
+      'loop       ticks=' + ticks + '  draws=' + draws + '  visible=' + visible +
+                     '  hidden=' + document.hidden + '  idle=' + idleFrames + '  stride=' + stride,
+      '--- 各場景（dist = 相機到錨點） ---'
+    ];
+    SCENES.forEach(sc => {
+      const d = camera.position.distanceTo(ANCH[sc.i]);
+      let meshes = 0, visibleMeshes = 0;
+      sc.group.traverse(o => { if(o.isMesh || o.isPoints || o.isLine){ meshes++; if(o.visible) visibleMeshes++; } });
+      lines.push('  ' + String(sc.i).padStart(2) + '  vis=' + (sc.group.visible ? 'Y' : 'n') +
+                 '  d=' + d.toFixed(1).padStart(5) +
+                 '  kids=' + String(sc.group.children.length).padStart(2) +
+                 '  draw=' + visibleMeshes + '/' + meshes +
+                 '  pos=' + sc.group.position.toArray().map(v => v.toFixed(1)).join(','));
+    });
+    pre.textContent = lines.join('\n');
+  }
+}
+
+/* ############################################################################
+   § 降級：確認內容在無 WebGL 時仍完整可讀
+   ############################################################################ */
+if(html.classList.contains('no-webgl')){
+  /* 沒有 3D 時，把所有內容直接顯示，不依賴滾動觸發 */
+  document.querySelectorAll('[data-reveal]').forEach(el => el.classList.add('is-in'));
+}
+
+/* ############################################################################
+   § 場景骨架 —— 共用材質語彙與註冊機制
+   ############################################################################ */
+const SCENES = [];                    // { i, group, update }
+let dust = null;                      // 全場共用的塵埃粒子
+
+/* 所有顏色都走 `lin()`，因為場景渲染進線性 HDR target */
+function mSolid(hex, o){
+  o = o || {};
+  return new THREE.MeshStandardMaterial({
+    color: C(hex),
+    roughness: o.roughness !== undefined ? o.roughness : 0.5,
+    metalness: o.metalness !== undefined ? o.metalness : 0.15,
+    emissive: C(o.emissive !== undefined ? o.emissive : hex),
+    emissiveIntensity: o.emissiveIntensity !== undefined ? o.emissiveIntensity : 0.12,
+    flatShading: !!o.flat
+  });
+}
+function mLine(hex, opacity, dashed){
+  const m = new THREE.LineBasicMaterial({
+    color: C(hex), transparent:true,
+    opacity: opacity !== undefined ? opacity : 0.6
+  });
+  if(dashed){ m.dashSize = 0.5; m.gapSize = 0.35; }
+  return m;
+}
+/* 不參與光照的自發光面：用於光暈、光刃、資料流 */
+function mGlow(hex, opacity){
+  return new THREE.MeshBasicMaterial({
+    color: C(hex), transparent:true,
+    opacity: opacity !== undefined ? opacity : 0.6,
+    blending: THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide
+  });
+}
+
+/* 圓形柔邊粒子：用 gl_PointCoord 的距離衰減做，不需要貼圖檔 */
+function makeDust(count, spread){
+  if(!count) return null;
+  const pos = new Float32Array(count * 3);
+  const phase = new Float32Array(count);
+  for(let i = 0; i < count; i++){
+    pos[i*3]     = (Math.random() - 0.5) * spread.x;
+    pos[i*3 + 1] = (Math.random() - 0.5) * spread.y;
+    pos[i*3 + 2] = (Math.random() - 0.5) * spread.z;
+    phase[i] = Math.random() * Math.PI * 2;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aPhase',   new THREE.BufferAttribute(phase, 1));
+
+  const m = new THREE.ShaderMaterial({
+    uniforms:{
+      uTime:{value:0}, uSize:{value:5.5},
+      uColor:{value:new THREE.Color().setRGB(...lin(PALETTE.gold))}
+    },
+    vertexShader:`
+      uniform float uTime, uSize;
+      attribute float aPhase;
+      varying float vA;
+      void main(){
+        vec3 p = position;
+        p.y += sin(uTime * 0.30 + aPhase) * 0.7;
+        p.x += cos(uTime * 0.21 + aPhase * 1.7) * 0.5;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = uSize * (60.0 / max(-mv.z, 0.5));
+        gl_Position = projectionMatrix * mv;
+        vA = 0.18 + 0.82 * abs(sin(uTime * 0.5 + aPhase));
+      }`,
+    fragmentShader:`
+      uniform vec3 uColor;
+      varying float vA;
+      void main(){
+        float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+        gl_FragColor = vec4(uColor, a * vA * 0.9);
+      }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  return pts;
+}
+
+/* 每個場景正規化後的包圍半徑。相機距離約 11，hfov 40–52，
+   故直徑 5.2 的物件約佔畫面寬度六成 —— 主體清楚但不壓滿。 */
+const SCENE_R = 2.6;
+
+/* 註冊一個場景。build(group) 只跑一次；update(t, dt, local) 每幀跑。 */
+function defineScene(i, build, update){
+  const group = new THREE.Group();
+  group.position.copy(ANCH[i]);
+  scene.add(group);
+
+  const rec = { i, group, update: update || null };
+  build(group);
+
+  /* 自動正規化：各場景作者化的尺度不一（CITY 半徑 27、TOUCH 6），
+     若照原尺度擺放，相機在 9 單位外等於站在物件內部。
+     改為一律縮放到相同的包圍半徑，並把包圍盒中心對到錨點 ——
+     這樣構圖由鏡頭決定，場景作者不必遷就相機距離。 */
+  const box = new THREE.Box3().setFromObject(group);
+  const size = box.getSize(new THREE.Vector3());
+  const k = SCENE_R / Math.max(size.length() * 0.5, 1e-3);
+  group.scale.setScalar(k);
+  /* 以包圍盒中心重新置中（box 為世界座標，先減錨點取回區域座標再縮放） */
+  const c = box.getCenter(new THREE.Vector3()).sub(ANCH[i]).multiplyScalar(k);
+  group.position.copy(ANCH[i]).sub(c);
+
+  /* 所有位移／縮放都寫完之後，才合成矩陣並關掉自動更新。
+     順序若顛倒，updateMatrixWorld() 會跳過 updateMatrix()，
+     group.matrix 永遠停在 identity —— 八個場景會全部疊在原點，
+     只有錨點剛好在原點的 HERO 看起來正常，其餘七章飛過去是一片黑。 */
+  group.updateMatrix();
+  group.matrixAutoUpdate = false;        // 八個靜態群組不必每幀重算矩陣
+
+  group.updateMatrixWorld(true);         // 邊界球要在剔除前算好
+  SCENES.push(rec);
+  return rec;
+}
+
+function inst(geo, mat, n){
+  const m = new THREE.InstancedMesh(geo, mat, n);
+  /* r149 的 InstancedMesh 建構子把 frustumCulled 設為 false，
+     八個場景共存時這會讓每個 instanced mesh 每幀都畫。務必顯式開回來。 */
+  m.frustumCulled = true;
+  m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  return m;
+}
+const _dummy = new THREE.Object3D();
+function place(mesh, i, x, y, z, rx, ry, rz, sx, sy, sz){
+  _dummy.position.set(x, y, z);
+  _dummy.rotation.set(rx || 0, ry || 0, rz || 0);
+  _dummy.scale.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+  _dummy.updateMatrix();
+  mesh.setMatrixAt(i, _dummy.matrix);
+}
+
+/* ============================================================================
+   00 · HERO —— 晶圓與晶粒陣列
+   ============================================================================ */
+defineScene(0, g => {
+  const R = 4.9;
+  const wafer = new THREE.Mesh(
+    new THREE.CylinderGeometry(R, R, 0.14, 64, 1),
+    mSolid(0x1A1714, { roughness:0.26, metalness:0.72, emissive:PALETTE.ember, emissiveIntensity:0.03 })
+  );
+  g.add(wafer);
+
+  /* 晶圓邊緣的細光環 */
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(R, 0.022, 6, 96),
+    mGlow(PALETTE.gold, 0.75)
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.07;
+  g.add(rim);
+
+  /* 晶粒：規則網格，只保留落在圓內的 */
+  const cell = 0.62, half = Math.floor(R / cell) - 1;
+  const slots = [];
+  for(let ix = -half; ix <= half; ix++){
+    for(let iz = -half; iz <= half; iz++){
+      const x = ix * cell, z = iz * cell;
+      if(x*x + z*z < (R - 0.5) * (R - 0.5)) slots.push([x, z]);
+    }
+  }
+  const die = inst(new THREE.BoxGeometry(cell * 0.82, 0.05, cell * 0.82),
+                   mSolid(PALETTE.ink, { roughness:0.35, metalness:0.35, emissiveIntensity:0.04 }),
+                   slots.length);
+  slots.forEach(([x, z], i) => place(die, i, x, 0.1, z));
+  die.instanceMatrix.needsUpdate = true;
+  g.add(die);
+
+  /* 幾顆被挑起的晶粒：漂浮、自轉 */
+  const floaters = [];
+  const fl = inst(new THREE.BoxGeometry(0.34, 0.05, 0.34),
+                  mSolid(PALETTE.gold, { roughness:0.2, metalness:0.6,
+                          emissive:PALETTE.gold, emissiveIntensity:0.28 }), 9);
+  for(let i = 0; i < 9; i++){
+    const a = (i / 9) * Math.PI * 2;
+    floaters.push({ a, r:5.6 + (i % 3) * 1.5, y:1.4 + (i % 4) * 0.7, s:0.8 + (i % 3) * 0.3 });
+  }
+  floaters.forEach((f, i) => place(fl, i, 0, 0, 0));
+  fl.instanceMatrix.needsUpdate = true;
+  g.add(fl);
+
+  g.userData.floaters = floaters;
+  g.userData.fl = fl;
+  g.userData.rim = rim;
+
+  /* 從 HERO 往 SENSE 的過渡用的地面基準線 */
+  const base = new THREE.Mesh(new THREE.RingGeometry(7.4, 7.45, 96), mGlow(PALETTE.ash, 0.35));
+  base.rotation.x = -Math.PI / 2;
+  base.position.y = -2.4;
+  g.add(base);
+}, (t, dt, g) => {
+  const { floaters, fl, rim } = g.userData;
+  floaters.forEach((f, i) => {
+    const y = f.y + Math.sin(t * 0.5 + i) * 0.28;
+    const a = f.a + t * 0.08;
+    place(fl, i, Math.cos(a) * f.r, y, Math.sin(a) * f.r, t * 0.3 + i, a, 0, f.s, 1, f.s);
+  });
+  fl.instanceMatrix.needsUpdate = true;
+  rim.material.opacity = 0.55 + 0.25 * Math.sin(t * 0.9);
+});
+
+/* ============================================================================
+   01 · SENSE —— MEMS 晶粒與訊號漣漪
+   ============================================================================ */
+defineScene(1, g => {
+  /* 主角：一顆被掀開的 MEMS 晶粒（外框 + 內縮空腔 + 感測薄膜） */
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.5, 3.0),
+    mSolid(0x16130F, { roughness:0.4, metalness:0.3 }));
+  g.add(body);
+
+  const cavity = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.34, 2.1),
+    mSolid(0x090807, { roughness:0.85, metalness:0.05, emissiveIntensity:0 }));
+  cavity.position.y = 0.16;
+  g.add(cavity);
+
+  const film = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9, 24, 24),
+    new THREE.MeshStandardMaterial({
+      color: C(PALETTE.gold), roughness:0.25, metalness:0.55,
+      emissive: C(PALETTE.gold), emissiveIntensity:0.35,
+      side: THREE.DoubleSide, wireframe:false, transparent:true, opacity:0.9
+    }));
+  film.rotation.x = -Math.PI / 2;
+  film.position.y = 0.33;
+  g.add(film);
+
+  /* 環繞的小晶粒 */
+  const n = 14;
+  const chips = inst(new THREE.BoxGeometry(0.44, 0.16, 0.44),
+    mSolid(PALETTE.ash, { roughness:0.45, metalness:0.4, emissive:PALETTE.ember, emissiveIntensity:0.25 }), n);
+  for(let i = 0; i < n; i++){
+    const a = (i / n) * Math.PI * 2;
+    place(chips, i, Math.cos(a) * 4.1, -0.9 + Math.sin(i * 2.3) * 0.4, Math.sin(a) * 4.1, 0, a, 0);
+  }
+  chips.instanceMatrix.needsUpdate = true;
+  g.add(chips);
+
+  /* 訊號漣漪：解析式環形波，不需幾何動畫 */
+  const rippleMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0},
+               uColor:{value:new THREE.Color().setRGB(...lin(PALETTE.gold))},
+               uCenter:{value:new THREE.Vector2(0,0)} },
+    vertexShader:`
+      varying vec2 vP;
+      void main(){
+        vP = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader:`
+      uniform float uTime; uniform vec3 uColor; uniform vec2 uCenter;
+      varying vec2 vP;
+      void main(){
+        float d = length(vP - uCenter);
+        float w = 0.0;
+        for(int i = 0; i < 4; i++){
+          float ph = uTime * 1.5 - float(i) * 1.15;
+          float r  = mod(ph, 5.2) + 0.6;             // 向外擴散
+          w += smoothstep(0.16, 0.0, abs(d - r)) * (1.0 - r / 5.8);
+        }
+        float edge = smoothstep(6.4, 3.4, d);
+        gl_FragColor = vec4(uColor, clamp(w, 0.0, 1.0) * edge * 0.75);
+      }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const ripple = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), rippleMat);
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = -1.28;
+  g.add(ripple);
+
+  g.userData = { film, ripple, rippleMat };
+}, (t, dt, g) => {
+  const { film, rippleMat } = g.userData;
+  rippleMat.uniforms.uTime.value = t;
+  /* 薄膜受「壓力」而微微起伏 */
+  const p = film.geometry.attributes.position;
+  for(let i = 0; i < p.count; i++){
+    const x = p.getX(i), y = p.getY(i);
+    const r = Math.sqrt(x*x + y*y);
+    p.setZ(i, Math.sin(r * 4.0 - t * 3.2) * 0.055 * Math.exp(-r * 0.55));
+  }
+  p.needsUpdate = true;
+  film.geometry.computeVertexNormals();
+  film.material.emissiveIntensity = 0.28 + 0.14 * Math.sin(t * 2.1);
+});
+
+/* ============================================================================
+   02 · TOUCH —— 六維力傳感器本體與力向量
+   ============================================================================ */
+defineScene(2, g => {
+  const bodyMat = mSolid(0x191512, { roughness:0.32, metalness:0.62 });
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.5, 48), bodyMat);
+  base.position.y = -1.15;
+  g.add(base);
+
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.0, 36), bodyMat);
+  g.add(hub);
+
+  /* 六根輻條：力/力矩經由它們傳到感測元件 */
+  const spokes = inst(new THREE.BoxGeometry(1.35, 0.22, 0.3),
+                      mSolid(PALETTE.ash, { roughness:0.35, metalness:0.55,
+                              emissive:PALETTE.gold, emissiveIntensity:0.18 }), 6);
+  for(let i = 0; i < 6; i++){
+    const a = (i / 6) * Math.PI * 2;
+    place(spokes, i, Math.cos(a) * 1.68, 0, Math.sin(a) * 1.68, 0, -a, 0);
+  }
+  spokes.instanceMatrix.needsUpdate = true;
+  g.add(spokes);
+
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.24, 32),
+                             mSolid(PALETTE.gold, { roughness:0.25, metalness:0.7,
+                                    emissive:PALETTE.gold, emissiveIntensity:0.3 }));
+  top.position.y = 0.6;
+  g.add(top);
+
+  /* 六個向量箭頭：三力（暖金實線）三矩（灰燼虛線） */
+  const axes = [
+    { dir:[0, 1, 0],    hex:PALETTE.gold, len:3.4, force:true  },   // Fz
+    { dir:[1, 0, 0],    hex:PALETTE.gold, len:3.2, force:true  },   // Fx
+    { dir:[0.55, -0.62, 0.55], hex:PALETTE.gold, len:2.9, force:true }, // Fy
+    { dir:[-1, 0, 0],   hex:PALETTE.ash,  len:2.5, force:false },   // Mx
+    { dir:[0, -1, 0.18],hex:PALETTE.ash,  len:2.5, force:false },   // My
+    { dir:[-0.6, 0.45, -0.6], hex:PALETTE.ash, len:2.5, force:false } // Mz
+  ];
+  const arrows = [];
+  axes.forEach(a => {
+    const d = new THREE.Vector3(...a.dir).normalize();
+    const grp = new THREE.Group();
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8),
+                                 mGlow(a.hex, a.force ? 0.95 : 0.5));
+    shaft.position.y = 0.5;
+    grp.add(shaft);
+
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 12),
+                                mGlow(a.hex, a.force ? 0.95 : 0.5));
+    head.position.y = 1.17;
+    grp.add(head);
+
+    grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    grp.scale.setScalar(a.len);
+    g.add(grp);
+    arrows.push({ grp, base:a.len, phase:Math.random() * Math.PI * 2, force:a.force });
+  });
+
+  g.userData = { arrows, hub, spokes };
+}, (t, dt, g) => {
+  const { arrows, hub } = g.userData;
+  hub.rotation.y = t * 0.25;
+  arrows.forEach((a, i) => {
+    /* 向量長度隨「即時受力」脈動 —— 這正是六軸解耦在視覺上的樣子 */
+    const k = 1 + 0.14 * Math.sin(t * (a.force ? 1.6 : 1.1) + a.phase);
+    a.grp.scale.setScalar(a.base * k);
+    a.grp.children[0].material.opacity = (a.force ? 0.8 : 0.42) + 0.18 * Math.sin(t * 2 + i);
+  });
+});
+
+/* ============================================================================
+   03 · MIND —— 智能體的節點晶格
+   ============================================================================ */
+defineScene(3, g => {
+  const N = Q.nodes;
+  const R = 5.0;
+  const pts = new Float32Array(N * 3);
+  const phase = new Float32Array(N);
+  const nodes = [];
+  for(let i = 0; i < N; i++){
+    /* 球殼分佈，稍稍壓扁成晶格感 */
+    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u), r = R * (0.45 + Math.random() * 0.55);
+    const v = new THREE.Vector3(s * Math.cos(th) * r, u * r * 0.72, s * Math.sin(th) * r);
+    nodes.push(v);
+    pts[i*3] = v.x; pts[i*3 + 1] = v.y; pts[i*3 + 2] = v.z;
+    phase[i] = Math.random() * Math.PI * 2;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  geo.setAttribute('aPhase',   new THREE.BufferAttribute(phase, 1));
+
+  const nodeMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0}, uColor:{value:new THREE.Color().setRGB(...lin(PALETTE.gold))},
+               uColor2:{value:new THREE.Color().setRGB(...lin(PALETTE.ember))} },
+    vertexShader:`
+      uniform float uTime; attribute float aPhase; varying float vB;
+      void main(){
+        vec3 p = position;
+        p *= 1.0 + 0.03 * sin(uTime * 0.6 + aPhase);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = (2.4 + 4.2 * abs(sin(uTime * 0.9 + aPhase))) * (44.0 / max(-mv.z, 1.0));
+        gl_Position = projectionMatrix * mv;
+        vB = abs(sin(uTime * 0.9 + aPhase));
+      }`,
+    fragmentShader:`
+      uniform vec3 uColor, uColor2; varying float vB;
+      void main(){
+        float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+        gl_FragColor = vec4(mix(uColor2, uColor, vB), a * (0.22 + 0.78 * vB));
+      }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const pointCloud = new THREE.Points(geo, nodeMat);
+  pointCloud.frustumCulled = false;
+  g.add(pointCloud);
+
+  /* 連線：只連鄰居，避免 O(n²) 爆炸 */
+  const segs = [];
+  const maxSeg = Q.nodes * 2.2;
+  for(let i = 0; i < N && segs.length < maxSeg * 2; i++){
+    for(let j = i + 1; j < N; j++){
+      if(nodes[i].distanceTo(nodes[j]) < R * 0.30){
+        segs.push(nodes[i].x, nodes[i].y, nodes[i].z,
+                  nodes[j].x, nodes[j].y, nodes[j].z);
+        if(segs.length >= maxSeg * 6) break;
+      }
+    }
+  }
+  const lgeo = new THREE.BufferGeometry();
+  lgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs), 3));
+  const lines = new THREE.LineSegments(lgeo,
+    new THREE.LineBasicMaterial({ color:C(PALETTE.gold), transparent:true, opacity:0.13,
+                                  blending:THREE.AdditiveBlending, depthWrite:false }));
+  lines.frustumCulled = false;
+  g.add(lines);
+
+  g.userData = { nodeMat };
+}, (t, dt, g) => {
+  g.userData.nodeMat.uniforms.uTime.value = t;
+});
+
+/* 由一組盒子的變換矩陣產生線框（r149 的 LineSegments 不支援 instancing） */
+function boxWire(list){
+  const E = [[-.5,-.5,-.5,.5,-.5,-.5],[.5,-.5,-.5,.5,-.5,.5],[.5,-.5,.5,-.5,-.5,.5],[-.5,-.5,.5,-.5,-.5,-.5],
+             [-.5,.5,-.5,.5,.5,-.5],[.5,.5,-.5,.5,.5,.5],[.5,.5,.5,-.5,.5,.5],[-.5,.5,.5,-.5,.5,-.5],
+             [-.5,-.5,-.5,-.5,.5,-.5],[.5,-.5,-.5,.5,.5,-.5],[.5,-.5,.5,.5,.5,.5],[-.5,-.5,.5,-.5,.5,.5]];
+  const out = new Float32Array(list.length * E.length * 2 * 3);
+  let k = 0;
+  const v = new THREE.Vector3();
+  list.forEach(b => {
+    E.forEach(e => {
+      for(let i = 0; i < 6; i += 3){
+        v.set(b.x + e[i] * b.w, b.y + e[i+1] * b.h, b.z + e[i+2] * b.d);
+        out[k++] = v.x; out[k++] = v.y; out[k++] = v.z;
+      }
+    });
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  return g;
+}
+
+/* ============================================================================
+   04 · CITY —— 維多利亞港天際線
+   ============================================================================ */
+defineScene(4, g => {
+  const N = Q.buildings;
+  const boxes = [], mats = [];
+
+  /* 港島與九龍各一岸，中間是水面 */
+  const shores = [
+    { z:-9.5, sign: 1, count: Math.ceil(N * 0.55) },   // 港島
+    { z: 9.5, sign:-1, count: Math.floor(N * 0.45) }    // 九龍
+  ];
+  shores.forEach(sh => {
+    for(let i = 0; i < sh.count; i++){
+      const t  = (i / Math.max(1, sh.count - 1)) * 2 - 1;         // -1..1
+      const x  = t * 15 + (Math.random() - 0.5) * 0.9;
+      /* 中環一帶最高：用距離中心的鐘形分佈決定樓高 */
+      const center = Math.exp(-Math.pow((t + 0.15) * 2.1, 2));
+      const h = 1.6 + center * 9.5 + Math.random() * 3.4;
+      const w = 0.9 + Math.random() * 1.5;
+      const d = 0.9 + Math.random() * 1.4;
+      const z = sh.z + sh.sign * (Math.random() * 2.6);
+      boxes.push({ x, y: h / 2 - 4.2, z, w, h, d });
+      mats.push(0.35 + center * 0.65);
+    }
+  });
+
+  const bmat = mSolid(0x0F0D0B, { roughness:0.72, metalness:0.25, emissive:PALETTE.ember, emissiveIntensity:0.06 });
+  const bm = inst(new THREE.BoxGeometry(1, 1, 1), bmat, boxes.length);
+  boxes.forEach((b, i) => place(bm, i, b.x, b.y, b.z, 0, 0, 0, b.w, b.h, b.d));
+  bm.instanceMatrix.needsUpdate = true;
+  g.add(bm);
+
+  /* 天際線輪廓：這是「線框城市」的視覺主體 */
+  g.add(new THREE.LineSegments(boxWire(boxes), mLine(PALETTE.gold, 0.42)));
+
+  /* 水面 */
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0},
+               uWarm:{value:new THREE.Color().setRGB(...lin(PALETTE.gold))},
+               uCool:{value:new THREE.Color().setRGB(...lin(PALETTE.ember))} },
+    vertexShader:`varying vec2 vP;
+      void main(){ vP = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader:`
+      uniform float uTime; uniform vec3 uWarm, uCool; varying vec2 vP;
+      void main(){
+        float rib = sin(vP.y * 2.2 + uTime * 0.5) * 0.5 + 0.5;
+        float byX = exp(-abs(vP.x) * 0.055);                 // 兩岸附近較亮
+        float fall = smoothstep(9.0, 1.2, abs(vP.y));        // 離岸衰減
+        float g = rib * byX * fall * 0.30;
+        gl_FragColor = vec4(mix(uCool, uWarm, rib), g);
+      }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(46, 20), waterMat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -4.2;
+  g.add(water);
+
+  /* 資料流：自建築頂端升起的脈衝 */
+  const SN = Math.min(24, boxes.length);
+  const sp = new Float32Array(SN * 2 * 3);
+  for(let i = 0; i < SN; i++){
+    const b = boxes[(i * 7) % boxes.length];
+    const top = b.y + b.h / 2;
+    sp[i*6] = b.x; sp[i*6+1] = top;      sp[i*6+2] = b.z;
+    sp[i*6+3] = b.x; sp[i*6+4] = top + 6; sp[i*6+5] = b.z;
+  }
+  const sgeo = new THREE.BufferGeometry();
+  sgeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const streamMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0}, uColor:{value:new THREE.Color().setRGB(...lin(PALETTE.gold))} },
+    vertexShader:`varying float vY;
+      void main(){ vY = position.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader:`
+      uniform float uTime; uniform vec3 uColor; varying float vY;
+      void main(){
+        float p = fract(vY * 0.28 - uTime * 0.55);
+        float a = pow(1.0 - p, 3.0) * 0.85;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const streams = new THREE.LineSegments(sgeo, streamMat);
+  streams.frustumCulled = false;
+  g.add(streams);
+
+  g.userData = { waterMat, streamMat };
+}, (t, dt, g) => {
+  g.userData.waterMat.uniforms.uTime.value = t;
+  g.userData.streamMat.uniforms.uTime.value = t;
+});
+
+/* ============================================================================
+   05 · BODY —— 具身：關節鏈與力覺末端
+   ============================================================================ */
+defineScene(5, g => {
+  const matLink = mSolid(0x17140F, { roughness:0.34, metalness:0.6 });
+  const matJoint = mSolid(PALETTE.ash, { roughness:0.28, metalness:0.7,
+                       emissive:PALETTE.gold, emissiveIntensity:0.22 });
+  const joints = [];
+  let parent = g;
+
+  /* 五節鏈，每節掛在上一節末端 —— 轉動父節點，子節點自然跟隨 */
+  const LEN = [2.2, 2.6, 2.0, 1.7, 1.2];
+  const ROT = [0.35, -0.7, 0.95, -0.8, 0.6];
+  let cursor = new THREE.Group();
+  g.add(cursor);
+  cursor.position.y = -2.6;
+
+  for(let i = 0; i < LEN.length; i++){
+    const piv = new THREE.Group();
+    if(i > 0) piv.position.y = LEN[i-1];
+    cursor.add(piv);
+
+    const j = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), matJoint);
+    piv.add(j);
+    joints.push({ piv, base:ROT[i], phase:i * 0.9, joint:j });
+
+    const link = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, LEN[i], 12), matLink);
+    link.position.y = LEN[i] / 2;
+    piv.add(link);
+
+    cursor = piv;
+  }
+
+  /* 末端：力覺傳感器 */
+  const ee = new THREE.Group();
+  ee.position.y = LEN[LEN.length - 1];
+  cursor.add(ee);
+  const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.5),
+    mSolid(PALETTE.gold, { roughness:0.22, metalness:0.6,
+            emissive:PALETTE.gold, emissiveIntensity:0.55 }));
+  ee.add(sensor);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 14), mGlow(PALETTE.gold, 0.8));
+  tip.position.y = -0.48;
+  tip.rotation.x = Math.PI;
+  ee.add(tip);
+
+  g.userData = { joints, ee, trail:[] };
+}, (t, dt, g) => {
+  const { joints, ee, trail } = g.userData;
+  joints.forEach((j, i) => {
+    j.piv.rotation.z = j.base + Math.sin(t * (0.42 + i * 0.11) + j.phase) * 0.34;
+    j.piv.rotation.x = Math.sin(t * (0.31 + i * 0.07) + j.phase) * 0.16;
+    /* 關節在受力時亮起 */
+    j.joint.material.emissiveIntensity = 0.16 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.7 + i));
+  });
+
+  /* 末端運動軌跡。matrixWorld 是世界座標，但這條線掛在群組底下，
+     必須先轉回群組區域座標，否則會被群組的位移與縮放再套一次。 */
+  ee.updateMatrixWorld(true);
+  const p = new THREE.Vector3().setFromMatrixPosition(ee.matrixWorld);
+  g.worldToLocal(p);
+  trail.push(p.clone());
+  if(trail.length > 90) trail.shift();
+  if(g.userData.line){
+    const arr = new Float32Array(trail.length * 3);
+    trail.forEach((v, i) => { arr[i*3] = v.x; arr[i*3+1] = v.y; arr[i*3+2] = v.z; });
+    g.userData.line.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    g.userData.line.geometry.setDrawRange(0, trail.length);
+    g.userData.line.geometry.attributes.position.needsUpdate = true;
+  }
+  if(!g.userData.line && trail.length > 5){
+    g.userData.line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(trail),
+      mLine(PALETTE.ember, 0.55));
+    g.userData.line.frustumCulled = false;
+    g.add(g.userData.line);
+  }
+});
+
+/* ============================================================================
+   06 · ENABLE —— 校準網格與掃描
+   ============================================================================ */
+defineScene(6, g => {
+  const S = 14, STEP = 1;
+  const verts = [];
+  for(let i = -S/2; i <= S/2; i += STEP){
+    verts.push(-S/2, 0, i,  S/2, 0, i);
+    verts.push(i, 0, -S/2,  i, 0, S/2);
+  }
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
+
+  const gridMat = new THREE.ShaderMaterial({
+    uniforms:{ uTime:{value:0},
+               uColor:{value:new THREE.Color().setRGB(...lin(PALETTE.ash))},
+               uHot:{value:new THREE.Color().setRGB(...lin(PALETTE.gold))} },
+    vertexShader:`varying float vX;
+      void main(){ vX = position.x;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader:`
+      uniform float uTime; uniform vec3 uColor, uHot; varying float vX;
+      void main(){
+        float sweep = mod(uTime * 3.4, ${(S + 4).toFixed(1)}) - ${((S + 4) / 2).toFixed(1)};
+        float d = abs(vX - sweep);
+        float hot = smoothstep(1.6, 0.0, d);
+        gl_FragColor = vec4(mix(uColor, uHot, hot), 0.16 + hot * 0.7);
+      }`,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const grid = new THREE.LineSegments(gg, gridMat);
+  grid.frustumCulled = false;
+  g.add(grid);
+
+  /* 網格點上的教學標記：隨掃描線亮起 */
+  const N = 96;
+  const mk = inst(new THREE.SphereGeometry(0.075, 8, 6),
+                  mSolid(PALETTE.gold, { roughness:0.3, metalness:0.4,
+                          emissive:PALETTE.gold, emissiveIntensity:0.4 }), N);
+  const marks = [];
+  for(let i = 0; i < N; i++){
+    const x = (Math.random() - 0.5) * S * 0.92;
+    const z = (Math.random() - 0.5) * S * 0.92;
+    marks.push(x);
+    place(mk, i, x, 0.06, z);
+  }
+  mk.instanceMatrix.needsUpdate = true;
+  g.add(mk);
+
+  g.userData = { gridMat, mk, marks, S };
+}, (t, dt, g) => {
+  const { gridMat, mk, marks, S } = g.userData;
+  gridMat.uniforms.uTime.value = t;
+  const sweep = ((t * 3.4) % (S + 4)) - (S + 4) / 2;
+  const col = new THREE.Color();
+  for(let i = 0; i < marks.length; i++){
+    const d = Math.abs(marks[i] - sweep);
+    const k = Math.max(0, 1 - d / 2.4);
+    col.setRGB(...lin(PALETTE.gold)).multiplyScalar(0.25 + k * 1.5);
+    mk.setColorAt(i, col);
+  }
+  if(mk.instanceColor) mk.instanceColor.needsUpdate = true;
+});
+
+/* ============================================================================
+   07 · CONTACT —— 收束
+   ============================================================================ */
+defineScene(7, g => {
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 1),
+    mSolid(PALETTE.gold, { roughness:0.2, metalness:0.5, flat:true,
+            emissive:PALETTE.gold, emissiveIntensity:0.5 }));
+  g.add(core);
+
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(2.15, 1),
+    mGlow(PALETTE.gold, 0.16));
+  g.add(shell);
+
+  const wire = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(2.9, 0)),
+    mLine(PALETTE.gold, 0.4));
+  g.add(wire);
+
+  const rings = [];
+  for(let i = 0; i < 3; i++){
+    const r = new THREE.Mesh(new THREE.TorusGeometry(3.6 + i * 0.72, 0.012, 5, 128),
+                             mGlow(i === 1 ? PALETTE.ember : PALETTE.gold, 0.32 - i * 0.07));
+    r.rotation.x = Math.PI / 2 + (i - 1) * 0.34;
+    r.rotation.y = i * 0.5;
+    g.add(r);
+    rings.push(r);
+  }
+
+  g.userData = { core, shell, wire, rings };
+}, (t, dt, g) => {
+  const { core, shell, wire, rings } = g.userData;
+  core.rotation.y = t * 0.16; core.rotation.x = t * 0.09;
+  shell.rotation.y = -t * 0.11;
+  wire.rotation.y = t * 0.07;
+  core.material.emissiveIntensity = 0.4 + 0.22 * Math.sin(t * 1.3);
+  shell.material.opacity = 0.12 + 0.06 * Math.sin(t * 1.3 + 1);
+  rings.forEach((r, i) => { r.rotation.z = t * (0.06 + i * 0.03) * (i % 2 ? -1 : 1); });
+});
+
+/* ############################################################################
+   § 場景更新與剔除
+   ############################################################################ */
+const CULL_DIST = 34;                  // 超過此距離的場景整組關掉
+if(Q.dust){
+  dust = makeDust(Q.dust, { x:30, y:16, z:150 });
+  dust.position.z = -54;               // 沿整條相機路徑鋪開
+  scene.add(dust);
+}
+
+updateScenes = function(t, dt){
+  if(dust){ dust.material.uniforms.uTime.value = t; }
+  for(let i = 0; i < SCENES.length; i++){
+    const s = SCENES[i];
+    const d = camera.position.distanceTo(ANCH[i]);
+    const on = d < CULL_DIST;
+    if(s.group.visible !== on) s.group.visible = on;
+    if(on && s.update) s.update(t, dt, s.group);
+  }
+};
+
+/* __MODULES__ */
+
+})();
+</script>
+</body>
+</html>
